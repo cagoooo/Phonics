@@ -177,8 +177,8 @@ export function TeacherWarRoom({
   // ==================== 登入前畫面（必備首屏返回前台按鈕！） ====================
   if (!data) {
     return (
-      <div className="min-h-screen bg-[#fbf8f1] py-6 px-4">
-        <div className="max-w-lg mx-auto space-y-5">
+      <div className="min-h-screen bg-[#fbf8f1] py-6 lg:py-10 px-4">
+        <div className="max-w-2xl mx-auto space-y-5">
           {/* 必備：登入前首屏可見返回按鈕 */}
           <div className="flex items-center justify-between">
             <button
@@ -255,8 +255,8 @@ export function TeacherWarRoom({
   const reachedSpeedCount = data.students.filter((st) => st.avgSpeedQpm >= 20).length;
 
   return (
-    <div className="min-h-screen bg-[#fbf8f1] py-6 px-4">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#fbf8f1] py-6 lg:py-8">
+      <div className="site-container space-y-6">
         {/* 必備：登入後首屏可見返回按鈕 */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 flex-wrap">

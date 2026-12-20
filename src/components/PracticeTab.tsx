@@ -50,19 +50,19 @@ type Stage = 'setup' | 'running' | 'paperTimer' | 'flashcard' | 'summary';
 function renderHighlightedPhrase(q: Question) {
   if (q.type === 'shape') {
     return (
-      <span className="font-kai text-3xl sm:text-4xl tracking-wider text-[#1e3a5f]">
+      <span className="font-kai text-3xl sm:text-4xl lg:text-5xl tracking-wider text-[#1e3a5f]">
         {q.phrase}
       </span>
     );
   }
   const idx = q.targetIndex !== undefined && q.targetIndex >= 0 ? q.targetIndex : q.phrase.indexOf(q.targetChar);
   if (idx < 0) {
-    return <span className="font-kai text-3xl sm:text-4xl text-[#1e3a5f]">{q.phrase}</span>;
+    return <span className="font-kai text-3xl sm:text-4xl lg:text-5xl text-[#1e3a5f]">{q.phrase}</span>;
   }
   return (
-    <span className="font-kai text-3xl sm:text-4xl tracking-wider text-[#1e3a5f]">
+    <span className="font-kai text-3xl sm:text-4xl lg:text-5xl tracking-wider text-[#1e3a5f]">
       {q.phrase.slice(0, idx)}
-      <span className="inline-block mx-0.5 px-2 py-0.5 rounded-xl bg-[#fdf0ec] text-[#c84b31] border-2 border-[#c84b31]">
+      <span className="inline-block mx-0.5 px-2.5 py-0.5 rounded-xl bg-[#fdf0ec] text-[#c84b31] border-2 border-[#c84b31]">
         {q.phrase[idx]}
       </span>
       {q.phrase.slice(idx + 1)}
@@ -697,7 +697,7 @@ export function PracticeTab({
     const danger = paperLeft <= 60;
     const warn = paperLeft <= 120 && paperLeft > 60;
     return (
-      <div className="paper-card p-6 max-w-2xl mx-auto space-y-6">
+      <div className="paper-card p-6 max-w-4xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-extrabold text-[#1e3a5f]">⏱️ 紙本 200 題實戰計時器</h3>
@@ -801,7 +801,7 @@ export function PracticeTab({
     const q = questions[currentIdx];
     if (!q) return null;
     return (
-      <div className="max-w-xl mx-auto space-y-4">
+      <div className="max-w-3xl mx-auto space-y-4">
         <div className="flex items-center justify-between">
           <span className="text-sm font-bold text-[#1e3a5f] inline-flex items-center gap-1.5">
             <Layers className="w-4 h-4" /> 賽前閃卡速讀（{currentIdx + 1} / {questions.length}）
@@ -881,7 +881,7 @@ export function PracticeTab({
   if (stage === 'summary' && lastRecord) {
     const speedOk = lastRecord.speedQpm >= 20;
     return (
-      <div className="space-y-5 max-w-3xl mx-auto">
+      <div className="space-y-5 max-w-5xl mx-auto">
         <div className="paper-card p-6 text-center space-y-4">
           <div className="text-5xl">{lastRecord.score >= 90 ? '🏆' : lastRecord.score >= 75 ? '🌟' : '💪'}</div>
           <div>
@@ -1002,7 +1002,7 @@ export function PracticeTab({
   const pct = Math.round(((currentIdx + 1) / questions.length) * 100);
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4">
+    <div className="max-w-5xl mx-auto space-y-4">
       {/* 頂部進度與計時狀態條 */}
       <div className="paper-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
@@ -1186,7 +1186,7 @@ export function PracticeTab({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 max-w-lg mx-auto pt-2">
+          <div className="grid grid-cols-2 gap-3.5 lg:gap-5 max-w-2xl mx-auto pt-2">
             {q.choices.map((choice) => {
               const isSelected = userAns === choice;
               const isCorrectChoice =

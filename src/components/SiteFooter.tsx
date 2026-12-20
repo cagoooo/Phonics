@@ -21,7 +21,7 @@ export function SiteFooter({ onNavigate, totalQuestions }: SiteFooterProps) {
         }}
       />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+      <div className="site-container py-8 lg:py-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-7 items-start">
           {/* ① 品牌區 */}
           <div className="lg:col-span-4 flex items-start gap-3.5">

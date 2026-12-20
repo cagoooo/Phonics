@@ -147,7 +147,7 @@ export function WrongBookTab({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-5">
           {rows.map(({ entry, q }) => (
             <div key={q.id} className="paper-card p-4 space-y-2.5 flex flex-col justify-between">
               <div className="space-y-2">

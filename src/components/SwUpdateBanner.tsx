@@ -7,7 +7,7 @@ const ACK_KEY = 'phonics_sw_ack_ver';
 const DISMISS_KEY = 'phonics_sw_dismiss_ver';
 const LAST_SEEN_KEY = 'phonics_last_seen_build';
 const PAGE_BUILD_VERSION = typeof __BUILD_VERSION__ !== 'undefined' ? __BUILD_VERSION__ : '1.0.0-localdev';
-const WHATS_NEW = '全新上線：350+ 審訂題庫、六模態練習道場、SRS 錯字本、紙本模擬卷與 GAS 試算表同步';
+const WHATS_NEW = '電腦版寬螢幕與大字級全面升級，字體更清晰、閱讀與刷題體驗更舒適';
 
 function getWorkerVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {

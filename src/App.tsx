@@ -230,20 +230,20 @@ export default function App() {
                 background: 'linear-gradient(135deg, #15263d 0%, #1e3a5f 65%, #2b507e 100%)',
               }}
             >
-              <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
+              <div className="site-container pt-5 pb-6 lg:py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
                   <img
                     src="./icon-192.png"
                     alt="國小國語字音字形訓練平台"
-                    width={52}
-                    height={52}
-                    className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl shadow-lg border-2 border-white/25 bg-white shrink-0"
+                    width={64}
+                    height={64}
+                    className="w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-2xl shadow-lg border-2 border-white/25 bg-white shrink-0"
                   />
                   <div>
-                    <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight leading-snug">
+                    <h1 className="text-lg sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-snug">
                       國小國語字音字形訓練平台
                     </h1>
-                    <p className="text-xs sm:text-sm text-slate-200 mt-0.5">
+                    <p className="text-xs sm:text-sm lg:text-base text-slate-200 mt-0.5">
                       高年級語文競賽培訓道場｜審訂題庫・艾賓浩斯錯字本・正式 200 題模擬卷
                     </p>
                   </div>
@@ -254,7 +254,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setAuthOpen(true)}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs sm:text-sm font-bold text-white cursor-pointer transition"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 lg:px-5 lg:py-3 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-xs sm:text-sm lg:text-base font-bold text-white cursor-pointer transition"
                   >
                     {syncState === 'syncing' ? (
                       <RefreshCw className="w-4 h-4 animate-spin text-amber-200" />
@@ -275,8 +275,8 @@ export default function App() {
 
             {/* 置頂響應式導覽列 */}
             <nav className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#e5dcc9] shadow-xs">
-              <div className="max-w-6xl mx-auto px-2 sm:px-6 flex items-center justify-between">
-                <div className="flex items-center overflow-x-auto no-scrollbar gap-1 py-1.5 w-full">
+              <div className="site-container flex items-center justify-between">
+                <div className="flex items-center overflow-x-auto no-scrollbar gap-1.5 lg:gap-2.5 py-2 w-full">
                   {navItems.map((item) => {
                     const active = activeTab === item.key;
                     return (
@@ -284,7 +284,7 @@ export default function App() {
                         key={item.key}
                         type="button"
                         onClick={() => setActiveTab(item.key)}
-                        className={`shrink-0 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                        className={`shrink-0 px-3.5 py-2.5 lg:px-5 lg:py-3 rounded-xl text-xs sm:text-sm lg:text-base font-bold transition cursor-pointer inline-flex items-center gap-2 ${
                           active
                             ? 'bg-[#1e3a5f] text-white shadow-xs'
                             : 'text-slate-700 hover:bg-[#f3ede0] hover:text-[#1e3a5f]'
@@ -308,7 +308,7 @@ export default function App() {
             </nav>
 
             {/* 主內容 */}
-            <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
+            <main className="flex-1 site-container py-6 lg:py-8">
               {activeTab === 'dashboard' && (
                 <DashboardTab
                   stats={stats}

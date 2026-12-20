@@ -1,0 +1,94 @@
+/* ============================================================
+ * 💻 電腦版寬螢幕善用寬度與大字級系統（依 rwd-desktop-width-utilization 規範）
+ * 僅套用於 @media screen，絕不影響 @media print 紙本考卷排版與手機 375px
+ * ============================================================ */
+
+:root {
+  --site-maxw: min(1620px, 94vw);
+  --fs-xs: 0.875rem;
+  --fs-sm: 0.95rem;
+  --fs-base: 1rem;
+  --fs-md: 1.125rem;
+  --fs-lg: 1.35rem;
+  --fs-xl: 1.75rem;
+}
+
+.site-container {
+  width: 100%;
+  max-width: var(--site-maxw);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(16px, 2.5vw, 36px);
+  padding-right: clamp(16px, 2.5vw, 36px);
+}
+
+/* 根字級隨螢幕平滑放大（所有 rem 字級與間距自動長大） */
+@media screen {
+  html {
+    font-size: 16px;
+  }
+}
+@media screen and (min-width: 1024px) {
+  html {
+    font-size: 17px;
+  }
+}
+@media screen and (min-width: 1440px) {
+  html {
+    font-size: 18.5px;
+  }
+}
+@media screen and (min-width: 1720px) {
+  html {
+    font-size: 19.5px;
+  }
+}
+
+/* 桌機端墊高最小字級與點擊目標，消除整頁偏小毛病（手機維持原行動尺寸） */
+@media screen and (min-width: 1024px) {
+  .screen-app-shell .text-\[10px\],
+  .screen-app-shell .text-\[11px\] {
+    font-size: var(--fs-xs) !important;
+    line-height: 1.45 !important;
+  }
+
+  .screen-app-shell .text-xs {
+    font-size: var(--fs-sm) !important;
+    line-height: 1.55 !important;
+  }
+
+  .screen-app-shell .text-sm {
+    font-size: var(--fs-base) !important;
+    line-height: 1.65 !important;
+  }
+
+  .screen-app-shell .paper-card {
+    padding: 1.5rem;
+    border-radius: 22px;
+  }
+
+  .screen-app-shell input:not([type="checkbox"]):not([type="radio"]),
+  .screen-app-shell select {
+    min-height: 46px;
+    font-size: var(--fs-base) !important;
+  }
+
+  .screen-app-shell table th {
+    font-size: var(--fs-sm) !important;
+    padding-top: 0.85rem;
+    padding-bottom: 0.85rem;
+  }
+
+  .screen-app-shell table td {
+    font-size: var(--fs-base) !important;
+    padding-top: 0.85rem;
+    padding-bottom: 0.85rem;
+  }
+}
+
+/* 超寬桌機（>= 1440px）：進一步拉開卡片內距與視覺氣勢 */
+@media screen and (min-width: 1440px) {
+  .screen-app-shell .paper-card {
+    padding: 1.75rem;
+  }
+}

@@ -27,41 +27,41 @@ export function DashboardTab({
     <div className="space-y-6">
       {/* 頂部英雄激勵卡 */}
       <section
-        className="rounded-3xl p-5 sm:p-7 text-white relative overflow-hidden shadow-lg"
+        className="rounded-3xl p-5 sm:p-7 lg:p-9 text-white relative overflow-hidden shadow-lg"
         style={{
           background: 'linear-gradient(135deg, #15263d 0%, #1e3a5f 58%, #2a5284 100%)',
         }}
       >
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-amber-200 text-xs font-bold">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-3 max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 text-amber-200 text-xs lg:text-sm font-bold">
               <span>{stats.rank.badge}</span>
               <span>目前稱號：{stats.rank.title}</span>
               {stats.rank.nextTitle && (
                 <span className="opacity-85">· 距「{stats.rank.nextTitle}」進度 {progressToNext}%</span>
               )}
             </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-snug">
               每天穩穩練 10 分鐘，你的字音字形實力肉眼看得見！
             </h2>
-            <p className="text-sm text-slate-200 leading-relaxed">
+            <p className="text-sm lg:text-base text-slate-200 leading-relaxed">
               正式比賽要在 <strong>10 分鐘寫完 200 題</strong>（每分鐘 20 題、每題 0.5 分），這裡把你的努力量、作答速度跟錯字弱點全部記下來，每消滅一個錯字就離得獎更近一步～
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2.5 shrink-0">
+          <div className="flex flex-wrap gap-3 shrink-0">
             <button
               type="button"
               onClick={() => onStartQuick()}
-              className="neo-press px-5 py-3 rounded-2xl bg-[#c84b31] hover:bg-[#b53e25] text-white font-bold text-sm shadow-md inline-flex items-center gap-2 cursor-pointer"
+              className="neo-press px-6 py-3.5 lg:px-7 lg:py-4 rounded-2xl bg-[#c84b31] hover:bg-[#b53e25] text-white font-bold text-sm lg:text-base shadow-md inline-flex items-center gap-2 cursor-pointer"
             >
               🎯 立刻刷題
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-5 h-5" />
             </button>
             <button
               type="button"
               onClick={onStartMock200}
-              className="neo-press px-5 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold text-sm inline-flex items-center gap-2 cursor-pointer"
+              className="neo-press px-6 py-3.5 lg:px-7 lg:py-4 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold text-sm lg:text-base inline-flex items-center gap-2 cursor-pointer"
             >
               🏆 10 分鐘 200 題模擬
             </button>
@@ -94,14 +94,14 @@ export function DashboardTab({
       )}
 
       {/* 四張努力度 KPI 卡 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         <div className="paper-card p-4 sm:p-5">
           <div className="flex items-center justify-between text-xs font-bold text-slate-500">
             <span>連續努力天數</span>
-            <Flame className="w-4 h-4 text-[#c84b31]" />
+            <Flame className="w-5 h-5 text-[#c84b31]" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-3xl font-extrabold text-[#1e3a5f]">{stats.streakDays}</span>
+            <span className="text-3xl lg:text-4xl font-extrabold text-[#1e3a5f]">{stats.streakDays}</span>
             <span className="text-xs font-bold text-slate-500">天</span>
           </div>
           <div className="mt-3 flex items-center gap-1.5" aria-label="近 7 天練習紀錄">
@@ -122,7 +122,7 @@ export function DashboardTab({
             <BookOpenCheck className="w-4 h-4 text-[#1e3a5f]" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-3xl font-extrabold text-[#1e3a5f]">{stats.totalQuestions}</span>
+            <span className="text-3xl lg:text-4xl font-extrabold text-[#1e3a5f]">{stats.totalQuestions}</span>
             <span className="text-xs font-bold text-slate-500">題</span>
           </div>
           <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
@@ -142,7 +142,7 @@ export function DashboardTab({
             <Gauge className={`w-4 h-4 ${speedReached ? 'text-[#2d6a4f]' : 'text-amber-600'}`} />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className={`text-3xl font-extrabold ${speedReached ? 'text-[#2d6a4f]' : 'text-[#1e3a5f]'}`}>
+            <span className={`text-3xl lg:text-4xl font-extrabold ${speedReached ? 'text-[#2d6a4f]' : 'text-[#1e3a5f]'}`}>
               {stats.avgSpeedQpm}
             </span>
             <span className="text-xs font-bold text-slate-500">題／分</span>
@@ -170,7 +170,7 @@ export function DashboardTab({
             <Target className="w-4 h-4 text-[#2d6a4f]" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="text-3xl font-extrabold text-[#1e3a5f]">{stats.avgScore}</span>
+            <span className="text-3xl lg:text-4xl font-extrabold text-[#1e3a5f]">{stats.avgScore}</span>
             <span className="text-xs font-bold text-slate-500">/ 100 分</span>
           </div>
           <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold">
@@ -185,12 +185,12 @@ export function DashboardTab({
       </div>
 
       {/* 趨勢圖 + 六大分類掌握度 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
         {/* 左側：近 10 次進步趨勢 SVG 圖表 */}
         <div className="paper-card p-5 lg:col-span-7 flex flex-col">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h3 className="text-base font-extrabold text-[#1e3a5f]">📈 近期成績與速度趨勢</h3>
+              <h3 className="text-base lg:text-xl font-extrabold text-[#1e3a5f]">📈 近期成績與速度趨勢</h3>
               <p className="text-xs text-slate-500">顯示最近 10 次測驗分數（滿分 100）與每分鐘答題速度</p>
             </div>
             <div className="flex items-center gap-3 text-xs font-semibold">
@@ -316,7 +316,7 @@ export function DashboardTab({
 
         {/* 右側：六大分類掌握度與弱項特訓 */}
         <div className="paper-card p-5 lg:col-span-5">
-          <h3 className="text-base font-extrabold text-[#1e3a5f] mb-1">🎯 六大考點掌握度</h3>
+          <h3 className="text-base lg:text-xl font-extrabold text-[#1e3a5f] mb-1">🎯 六大考點掌握度</h3>
           <p className="text-xs text-slate-500 mb-4">點任一類別就能直接針對那個弱項開練！</p>
 
           <div className="space-y-3">

@@ -93,7 +93,7 @@ export function ResourcesTab() {
 
       {/* 子分頁 1：官方權威工具 */}
       {sub === 'official' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-5">
           {OFFICIAL_RESOURCES.map((res) => (
             <a
               key={res.id}
@@ -133,7 +133,7 @@ export function ResourcesTab() {
           <div className="p-4 rounded-2xl bg-[#eaf5ef] border border-[#b7e4c7] text-xs sm:text-sm text-[#1b4332]">
             💡 <strong>金牌混合培訓心法</strong>：平時用本站刷題＋艾賓浩斯錯字攻克＋教師戰情室追蹤，再搭配下面這些全台口碑超高的免費題庫與各校歷屆原卷 PDF，線上練速度、紙本練手寫，實力加倍！
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 lg:gap-5">
             {PRACTICE_SITES.map((site) => (
               <a
                 key={site.id}
