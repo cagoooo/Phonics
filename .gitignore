@@ -1,0 +1,19 @@
+# Dependencies & Build
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Secrets & Local Env
+.env
+.env.*
+!.env.example
+gas/.clasp.json
+.clasprc.json
+
+# Editor & OS
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json

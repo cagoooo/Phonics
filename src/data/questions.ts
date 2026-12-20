@@ -1,0 +1,63 @@
+import type { Question, QuestionCategory, QuestionType } from '../types';
+import { SOUND_QUESTIONS } from './soundQuestions';
+import { SHAPE_QUESTIONS } from './shapeQuestions';
+
+export { SOUND_QUESTIONS } from './soundQuestions';
+export { SHAPE_QUESTIONS } from './shapeQuestions';
+
+export const BUILTIN_QUESTIONS: Question[] = [...SOUND_QUESTIONS, ...SHAPE_QUESTIONS];
+
+export function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+export function buildQuizSet(
+  pool: Question[],
+  options: {
+    type: QuestionType | 'mixed';
+    category: QuestionCategory | 'all';
+    difficulty: 0 | 1 | 2 | 3;
+    count: number;
+  },
+): Question[] {
+  const filtered = pool.filter((q) => {
+    if (options.type !== 'mixed' && q.type !== options.type) return false;
+    if (options.category !== 'all' && q.category !== options.category) return false;
+    if (options.difficulty !== 0 && q.difficulty !== options.difficulty) return false;
+    return true;
+  });
+
+  if (options.type === 'mixed' && options.count === 200) {
+    const sounds = shuffleArray(filtered.filter((q) => q.type === 'sound'));
+    const shapes = shuffleArray(filtered.filter((q) => q.type === 'shape'));
+    const pickSound = sounds.slice(0, 100);
+    const pickShape = shapes.slice(0, 100);
+    // If custom filter narrows below 100 each, top up from full bank so mock200 always has 100+100
+    if (pickSound.length < 100) {
+      const used = new Set(pickSound.map((q) => q.id));
+      const extra = shuffleArray(pool.filter((q) => q.type === 'sound' && !used.has(q.id)));
+      pickSound.push(...extra.slice(0, 100 - pickSound.length));
+    }
+    if (pickShape.length < 100) {
+      const used = new Set(pickShape.map((q) => q.id));
+      const extra = shuffleArray(pool.filter((q) => q.type === 'shape' && !used.has(q.id)));
+      pickShape.push(...extra.slice(0, 100 - pickShape.length));
+    }
+    return [...pickSound, ...pickShape];
+  }
+
+  return shuffleArray(filtered).slice(0, Math.min(options.count, filtered.length));
+}
+
+export function getMoeDictUrl(keyword: string): string {
+  return `https://dict.revised.moe.edu.tw/search.jsp?md=1&word=${encodeURIComponent(keyword)}`;
+}
+
+export function getMoeStrokeUrl(char: string): string {
+  return `https://stroke-order.learningweb.moe.edu.tw/dictView.jsp?ID=${encodeURIComponent(char)}`;
+}

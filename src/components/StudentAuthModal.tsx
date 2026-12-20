@@ -1,0 +1,252 @@
+import { useState } from 'react';
+import { Cloud, Lock, UserCheck, X, LogOut } from 'lucide-react';
+import type { PracticeRecord, Question, StudentProfile, WrongWordEntry } from '../types';
+import { studentAuth } from '../lib/gasClient';
+import { loadGasUrl, saveGasUrl } from '../lib/storage';
+
+interface StudentAuthModalProps {
+  open: boolean;
+  onClose: () => void;
+  currentProfile: StudentProfile | null;
+  onAuthenticated: (payload: {
+    profile: StudentProfile;
+    records: PracticeRecord[];
+    wrongBook: WrongWordEntry[];
+    customQuestions: Question[];
+    isNew: boolean;
+  }) => void;
+  onLogout: () => void;
+}
+
+export function StudentAuthModal({
+  open,
+  onClose,
+  currentProfile,
+  onAuthenticated,
+  onLogout,
+}: StudentAuthModalProps) {
+  const [classNo, setClassNo] = useState(currentProfile?.classNo || '501');
+  const [seatNo, setSeatNo] = useState(currentProfile?.seatNo || '01');
+  const [nickname, setNickname] = useState(currentProfile?.nickname || '');
+  const [pin, setPin] = useState('');
+  const [gasUrlInput, setGasUrlInput] = useState(loadGasUrl());
+  const [showAdvanced, setShowAdvanced] = useState(!loadGasUrl());
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  if (!open) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!/^\d{1,4}$/.test(classNo.trim())) {
+      setError('班級請輸入數字（例如 501、602，測試請輸入 0）');
+      return;
+    }
+    if (!/^\d{1,2}$/.test(seatNo.trim())) {
+      setError('座號請輸入 1 到 99 的數字');
+      return;
+    }
+    if (!/^\d{4}$/.test(pin.trim())) {
+      setError('通關碼請輸入 4 位數字（記住這組數字，換電腦就能同步！）');
+      return;
+    }
+
+    if (gasUrlInput.trim()) {
+      saveGasUrl(gasUrlInput.trim());
+    }
+    if (!loadGasUrl()) {
+      setError('目前尚未設定後端 GAS 同步網址，你仍可直接關閉視窗以本機模式練習');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await studentAuth({
+        classNo: classNo.trim(),
+        seatNo: seatNo.trim(),
+        pin: pin.trim(),
+        nickname: nickname.trim() || `${classNo.trim()}班${seatNo.trim().padStart(2, '0')}號`,
+      });
+      onAuthenticated(res);
+      onClose();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '連線失敗';
+      if (msg.includes('INVALID_PIN')) {
+        setError('這組班級座號已註冊過，但 4 碼通關碼不相符，請再確認或請指導老師重設');
+      } else {
+        setError(`同步連線失敗（${msg}），別擔心，你的紀錄仍會安全存在本機！`);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="paper-card max-w-md w-full p-6 relative animate-fadeIn">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-4 right-4 p-1.5 rounded-full text-slate-500 hover:bg-slate-100 cursor-pointer"
+          aria-label="關閉"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="flex items-center gap-2.5 mb-2">
+          <div className="w-10 h-10 rounded-xl bg-[#1e3a5f] text-white flex items-center justify-center">
+            <Cloud className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-lg font-extrabold text-[#1e3a5f]">選手雲端同步</h3>
+            <p className="text-xs text-slate-500">班級＋座號＋4 碼通關碼，跨裝置同步錯字與紀錄</p>
+          </div>
+        </div>
+
+        {currentProfile ? (
+          <div className="mt-4 space-y-4">
+            <div className="p-4 rounded-xl bg-[#eaf5ef] border border-[#b7e4c7] flex items-center justify-between">
+              <div>
+                <div className="text-xs font-bold text-[#2d6a4f]">目前同步中</div>
+                <div className="text-base font-extrabold text-[#1e3a5f] mt-0.5">
+                  {currentProfile.nickname}（{currentProfile.studentId}）
+                </div>
+              </div>
+              <UserCheck className="w-6 h-6 text-[#2d6a4f]" />
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              每次完成測驗或消滅錯字都會自動同步到學校雲端試算表，指導老師就能即時看到你的努力成果囉～
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  onLogout();
+                  onClose();
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                切換帳號／登出
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-5 py-2 rounded-full bg-[#1e3a5f] text-white text-sm font-bold cursor-pointer"
+              >
+                完成
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">班級（如 501）</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={classNo}
+                  onChange={(e) => setClassNo(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-sm focus:outline-none focus:border-[#1e3a5f]"
+                  placeholder="501"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">座號（如 08）</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={seatNo}
+                  onChange={(e) => setSeatNo(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-sm focus:outline-none focus:border-[#1e3a5f]"
+                  placeholder="08"
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                去識別暱稱（公開榜用，例如「小楷」或「黃O楊」）
+              </label>
+              <input
+                type="text"
+                maxLength={12}
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-sm focus:outline-none focus:border-[#1e3a5f]"
+                placeholder="請勿填完整真實姓名，例：501小楷"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
+                <Lock className="w-3.5 h-3.5" /> 4 碼通關碼（首次輸入即自動設定）
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-sm tracking-[0.35em] font-bold focus:outline-none focus:border-[#1e3a5f]"
+                placeholder="••••"
+                required
+              />
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="text-xs text-slate-500 underline cursor-pointer"
+              >
+                {showAdvanced ? '隱藏後端同步網址設定' : '進階：自訂 GAS 同步網址'}
+              </button>
+              {showAdvanced && (
+                <input
+                  type="url"
+                  value={gasUrlInput}
+                  onChange={(e) => setGasUrlInput(e.target.value)}
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                  className="mt-1.5 w-full px-3 py-2 rounded-xl border border-[#d6c9b2] bg-slate-50 text-xs focus:outline-none focus:border-[#1e3a5f]"
+                />
+              )}
+            </div>
+
+            {error && (
+              <div className="p-3 rounded-xl bg-[#fdf0ec] border border-[#f5c2b6] text-xs text-[#c84b31] font-semibold">
+                {error}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                先不登入，本機直接練
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-5 py-2.5 rounded-full bg-[#1e3a5f] text-white text-sm font-bold hover:opacity-95 disabled:opacity-50 cursor-pointer"
+              >
+                {loading ? '同步連線中…' : '登入並同步進度'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
