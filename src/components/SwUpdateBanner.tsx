@@ -7,7 +7,7 @@ const ACK_KEY = 'phonics_sw_ack_ver';
 const DISMISS_KEY = 'phonics_sw_dismiss_ver';
 const LAST_SEEN_KEY = 'phonics_last_seen_build';
 const PAGE_BUILD_VERSION = typeof __BUILD_VERSION__ !== 'undefined' ? __BUILD_VERSION__ : '1.0.0-localdev';
-const WHATS_NEW = '大升級：540+ 審訂題庫、200 題右側答題卡＋快捷鍵、九宮格手寫比對、雙胞胎破音 PK、直書賽卷與努力榮譽榜';
+const WHATS_NEW = '更新登入視窗去識別暱稱範例為「王O明」，並避免瀏覽器誤填信箱';
 
 function getWorkerVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {

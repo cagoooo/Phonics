@@ -175,15 +175,17 @@ export function StudentAuthModal({
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                去識別暱稱（公開榜用，例如「小楷」或「黃O楊」）
+                去識別暱稱（公開榜用，例如「王O明」）
               </label>
               <input
                 type="text"
+                name="display_nickname"
+                autoComplete="off"
                 maxLength={12}
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-sm focus:outline-none focus:border-[#1e3a5f]"
-                placeholder="請勿填完整真實姓名，例：501小楷"
+                placeholder="請勿填完整真實姓名，例：王O明"
               />
             </div>
 
