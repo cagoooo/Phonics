@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ExternalLink, Flame, Printer, Sparkles, CheckCircle2, RotateCcw } from 'lucide-react';
+import { ExternalLink, Flame, Printer, Sparkles, CheckCircle2, RotateCcw, PenTool } from 'lucide-react';
 import type { Question, WrongWordEntry } from '../types';
 import { getMoeDictUrl, getMoeStrokeUrl } from '../data/questions';
 import { generateMnemonicTip } from '../lib/geminiClient';
 import { loadAiTipsCache, saveAiTip } from '../lib/storage';
+import { HandwritingPad } from './HandwritingPad';
 
 interface WrongBookTabProps {
   allQuestions: Question[];
@@ -25,6 +26,7 @@ export function WrongBookTab({
   const [filter, setFilter] = useState<FilterMode>('active');
   const [aiTips, setAiTips] = useState<Record<string, string>>(loadAiTipsCache());
   const [loadingTipId, setLoadingTipId] = useState<string>('');
+  const [practicePadId, setPracticePadId] = useState<string>('');
   const [aiErr, setAiErr] = useState<string>('');
 
   const qMap = useMemo(() => {
@@ -205,10 +207,22 @@ export function WrongBookTab({
                     {aiTips[q.id]}
                   </div>
                 )}
+
+                {q.type === 'shape' && practicePadId === q.id && (
+                  <div className="flex justify-center pt-2">
+                    <HandwritingPad
+                      targetChar={q.answer}
+                      hintZhuyin={q.targetChar}
+                      strokeTip={q.strokeTip}
+                      size={210}
+                      defaultShowOverlay={false}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="pt-2 border-t border-[#efe8da] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex gap-1.5">
+                <div className="flex gap-1.5 flex-wrap">
                   <a
                     href={getMoeDictUrl(q.type === 'sound' ? q.targetChar : q.answer)}
                     target="_blank"
@@ -218,14 +232,27 @@ export function WrongBookTab({
                     辭典 <ExternalLink className="w-3 h-3" />
                   </a>
                   {q.type === 'shape' && (
-                    <a
-                      href={getMoeStrokeUrl(q.answer)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-1 rounded-lg bg-[#fbf8f1] border border-[#d6c9b2] text-[11px] font-bold text-[#c84b31] inline-flex items-center gap-1"
-                    >
-                      筆順 <ExternalLink className="w-3 h-3" />
-                    </a>
+                    <>
+                      <a
+                        href={getMoeStrokeUrl(q.answer)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-lg bg-[#fbf8f1] border border-[#d6c9b2] text-[11px] font-bold text-[#c84b31] inline-flex items-center gap-1"
+                      >
+                        筆順 <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setPracticePadId((cur) => (cur === q.id ? '' : q.id))}
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                          practicePadId === q.id
+                            ? 'bg-[#c84b31] text-white border-[#c84b31]'
+                            : 'bg-[#fdf0ec] text-[#c84b31] border-[#f2b8a8]'
+                        }`}
+                      >
+                        <PenTool className="w-3 h-3" /> {practicePadId === q.id ? '收起手寫' : '九宮格練寫'}
+                      </button>
+                    </>
                   )}
                 </div>
 

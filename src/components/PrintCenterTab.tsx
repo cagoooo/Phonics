@@ -16,6 +16,7 @@ export function PrintCenterTab({
   studentLabel,
   onTriggerPrint,
 }: PrintCenterTabProps) {
+  const [paperLayout, setPaperLayout] = useState<'horizontal' | 'vertical'>('horizontal');
   const [seedQuestions, setSeedQuestions] = useState<Question[]>(() =>
     buildQuizSet(allQuestions, { type: 'mixed', category: 'all', difficulty: 0, count: 200 }),
   );
@@ -52,6 +53,31 @@ export function PrintCenterTab({
         <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
           全國語文競賽採<strong>紙本手寫、限時 10 分鐘、藍黑筆不可塗改</strong>！這裡採用瀏覽器原生高解析排版（標楷體），點按鈕後選「列印」或「另存為 PDF」即可直接印出不跑版、不斷字的標準模擬卷～
         </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-extrabold text-[#1e3a5f]">考卷排版方向：</span>
+          <button
+            type="button"
+            onClick={() => setPaperLayout('horizontal')}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition ${
+              paperLayout === 'horizontal'
+                ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]'
+                : 'bg-white text-slate-700 border-[#d6c9b2]'
+            }`}
+          >
+            📄 橫書四欄好讀版（日常練寫）
+          </button>
+          <button
+            type="button"
+            onClick={() => setPaperLayout('vertical')}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer transition ${
+              paperLayout === 'vertical'
+                ? 'bg-[#c84b31] text-white border-[#c84b31]'
+                : 'bg-white text-slate-700 border-[#d6c9b2]'
+            }`}
+          >
+            🏛️ 直書正式賽卷版（右至左擬真考場）
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -96,6 +122,7 @@ export function PrintCenterTab({
                   questions: seedQuestions,
                   showAnswers: false,
                   studentLabel,
+                  layout: paperLayout,
                 })
               }
               className="neo-press py-3 px-4 rounded-xl bg-[#1e3a5f] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
@@ -113,6 +140,7 @@ export function PrintCenterTab({
                   questions: seedQuestions,
                   showAnswers: true,
                   studentLabel,
+                  layout: paperLayout,
                 })
               }
               className="neo-press py-3 px-4 rounded-xl bg-[#c84b31] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
@@ -218,6 +246,7 @@ export function PrintCenterTab({
                 questions: customQuestions,
                 showAnswers: false,
                 studentLabel,
+                layout: paperLayout,
               })
             }
             className="neo-press px-5 py-2.5 rounded-xl bg-[#1e3a5f] text-white text-sm font-bold inline-flex items-center gap-2 disabled:opacity-40 cursor-pointer"
@@ -235,6 +264,7 @@ export function PrintCenterTab({
                 questions: customQuestions,
                 showAnswers: true,
                 studentLabel,
+                layout: paperLayout,
               })
             }
             className="neo-press px-5 py-2.5 rounded-xl bg-white border-2 border-[#c84b31] text-[#c84b31] text-sm font-bold inline-flex items-center gap-2 disabled:opacity-40 cursor-pointer"

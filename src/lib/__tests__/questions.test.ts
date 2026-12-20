@@ -1,13 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_QUESTIONS, SOUND_QUESTIONS, SHAPE_QUESTIONS } from '../../data/questions';
+import { POLYPHONE_PAIRS } from '../../data/polyphonePairs';
 import { OFFICIAL_RESOURCES, PRACTICE_SITES, DEDUCTION_TRAPS, TRAINING_WEEKS } from '../../data/resources';
 import { isValidZhuyin } from '../zhuyin';
 
 describe('question bank integrity', () => {
-  it('contains at least 160 sound questions and 160 shape questions (320+ total)', () => {
-    expect(SOUND_QUESTIONS.length).toBeGreaterThanOrEqual(160);
-    expect(SHAPE_QUESTIONS.length).toBeGreaterThanOrEqual(160);
+  it('contains at least 250 sound questions and 260 shape questions (520+ total)', () => {
+    expect(SOUND_QUESTIONS.length).toBeGreaterThanOrEqual(250);
+    expect(SHAPE_QUESTIONS.length).toBeGreaterThanOrEqual(260);
+    expect(BUILTIN_QUESTIONS.length).toBeGreaterThanOrEqual(520);
     expect(BUILTIN_QUESTIONS.length).toBe(SOUND_QUESTIONS.length + SHAPE_QUESTIONS.length);
+  });
+
+  it('contains at least 30 verified polyphone twin pairs with distinct MOE pronunciations', () => {
+    expect(POLYPHONE_PAIRS.length).toBeGreaterThanOrEqual(30);
+    const ids = new Set<string>();
+    for (const pair of POLYPHONE_PAIRS) {
+      expect(ids.has(pair.id), `duplicate pair ${pair.id}`).toBe(false);
+      ids.add(pair.id);
+      expect(pair.a.phrase).toContain(pair.char);
+      expect(pair.b.phrase).toContain(pair.char);
+      expect(pair.a.answer).not.toBe(pair.b.answer);
+      expect(isValidZhuyin(pair.a.answer), `${pair.id} a ${pair.a.answer}`).toBe(true);
+      expect(isValidZhuyin(pair.b.answer), `${pair.id} b ${pair.b.answer}`).toBe(true);
+      expect(pair.choices.length).toBeGreaterThanOrEqual(3);
+      expect(pair.choices).toContain(pair.a.answer);
+      expect(pair.choices).toContain(pair.b.answer);
+    }
   });
 
   it('has unique IDs across all built-in questions', () => {

@@ -39,7 +39,8 @@ export type PracticeMode =
   | 'paper200'
   | 'zhuyinBuild'
   | 'strokeDrill'
-  | 'wrongReview';
+  | 'wrongReview'
+  | 'polyphoneTwin';
 
 export interface PracticeRecord {
   recordId: string;
@@ -96,4 +97,14 @@ export interface PrintJobConfig {
   questions: Question[];
   showAnswers: boolean;
   studentLabel?: string;
+  layout?: 'horizontal' | 'vertical';
+}
+
+export interface WeeklyEffortEntry {
+  nickname: string;
+  classNo: string;
+  weeklyQuestions: number;
+  weeklyPractices: number;
+  masteredCount: number;
+  avgSpeedQpm: number;
 }

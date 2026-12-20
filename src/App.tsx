@@ -6,10 +6,13 @@ import type {
   PrintJobConfig,
   Question,
   QuestionCategory,
+  QuestionType,
   StudentProfile,
+  WeeklyEffortEntry,
   WrongWordEntry,
 } from './types';
 import { BUILTIN_QUESTIONS } from './data/questions';
+import { parseTaskFromSearch } from './lib/taskLink';
 import { computeDashboardStats } from './lib/scoring';
 import { mergeWrongBooks, recordCorrectReview, recordWrongAttempt } from './lib/srs';
 import {
@@ -22,7 +25,12 @@ import {
   saveStudentProfile,
   saveWrongBook,
 } from './lib/storage';
-import { drainRetryQueue, fetchCloudCustomQuestions, syncStudentData } from './lib/gasClient';
+import {
+  drainRetryQueue,
+  fetchCloudCustomQuestions,
+  fetchWeeklyLeaderboard,
+  syncStudentData,
+} from './lib/gasClient';
 import { DashboardTab } from './components/DashboardTab';
 import { PracticeTab } from './components/PracticeTab';
 import { WrongBookTab } from './components/WrongBookTab';
@@ -43,8 +51,12 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [practicePreset, setPracticePreset] = useState<{
     mode?: PracticeMode;
-    category?: QuestionCategory;
+    category?: QuestionCategory | 'all';
+    type?: QuestionType | 'mixed';
+    count?: number;
+    title?: string;
   } | null>(null);
+  const [leaderboard, setLeaderboard] = useState<WeeklyEffortEntry[]>([]);
 
   const [profile, setProfile] = useState<StudentProfile | null>(() => loadStudentProfile());
   const [records, setRecords] = useState<PracticeRecord[]>(() => loadRecords());
@@ -72,8 +84,24 @@ export default function App() {
     [records, wrongBook, allQuestions],
   );
 
-  // 開頁自動載入雲端校本題庫 & 排乾離線重送佇列
+  // 開頁檢查是否為老師派任務連結、載入雲端校本題庫／本週努力榜 & 排乾離線重送佇列
   useEffect(() => {
+    const task = parseTaskFromSearch(window.location.search);
+    if (task) {
+      setPracticePreset({
+        mode: 'quick',
+        category: task.category,
+        type: task.type,
+        count: task.count,
+        title: task.title || '老師指定練習任務',
+      });
+      setActiveTab('practice');
+    }
+
+    void fetchWeeklyLeaderboard().then((entries) => {
+      if (entries.length > 0) setLeaderboard(entries);
+    });
+
     void fetchCloudCustomQuestions().then((cloudQs) => {
       if (cloudQs.length > 0) {
         setCustomQuestions((prev) => {
@@ -106,6 +134,11 @@ export default function App() {
     setSyncState('syncing');
     const res = await syncStudentData(prof, nextRecords, nextWrong);
     setSyncState(res.ok ? 'synced' : res.queued ? 'queued' : 'local');
+    if (res.ok) {
+      void fetchWeeklyLeaderboard().then((entries) => {
+        if (entries.length > 0) setLeaderboard(entries);
+      });
+    }
   };
 
   const handleCompleteSession = (
@@ -312,6 +345,7 @@ export default function App() {
               {activeTab === 'dashboard' && (
                 <DashboardTab
                   stats={stats}
+                  leaderboard={leaderboard}
                   onStartQuick={(category) => {
                     setPracticePreset({ mode: 'quick', category });
                     setActiveTab('practice');
@@ -322,6 +356,10 @@ export default function App() {
                   }}
                   onStartWrongReview={() => {
                     setPracticePreset({ mode: 'wrongReview' });
+                    setActiveTab('practice');
+                  }}
+                  onStartPolyphoneTwin={() => {
+                    setPracticePreset({ mode: 'polyphoneTwin' });
                     setActiveTab('practice');
                   }}
                   onGoPrint={() => setActiveTab('print')}

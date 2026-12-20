@@ -3,7 +3,7 @@
  * 使用 clasp -u school 部署，綁定 Google 試算表。
  */
 
-var GAS_VERSION = '1.0.0';
+var GAS_VERSION = '1.2.0';
 
 var SHEET_STUDENTS = '學生名冊';
 var SHEET_RECORDS = '練習紀錄';
@@ -61,6 +61,12 @@ function doPost(e) {
       return jsonOut_({
         ok: true,
         data: { questions: getEnabledCustomQuestions_() },
+      });
+    }
+    if (action === 'getWeeklyLeaderboard') {
+      return jsonOut_({
+        ok: true,
+        data: { entries: buildWeeklyLeaderboard_() },
       });
     }
     if (action === 'studentAuth') {
@@ -509,6 +515,79 @@ function buildTeacherDashboard_() {
     customQuestionCount: getEnabledCustomQuestions_().length,
     updatedAt: new Date().toISOString(),
   };
+}
+
+function buildWeeklyLeaderboard_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var stuSheet = ss.getSheetByName(SHEET_STUDENTS);
+  var recSheet = ss.getSheetByName(SHEET_RECORDS);
+  var wSheet = ss.getSheetByName(SHEET_WRONGS);
+  if (!stuSheet || stuSheet.getLastRow() < 2) return [];
+
+  var cutoffMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  var map = {};
+  var sRows = stuSheet.getRange(2, 1, stuSheet.getLastRow() - 1, 7).getValues();
+  for (var i = 0; i < sRows.length; i++) {
+    var sid = String(sRows[i][0]);
+    var classNo = String(sRows[i][1]);
+    if (classNo === '0') continue;
+    map[sid] = {
+      nickname: String(sRows[i][3] || (classNo + '班選手')).slice(0, 12),
+      classNo: classNo,
+      weeklyQuestions: 0,
+      weeklyPractices: 0,
+      masteredCount: 0,
+      speedSum: 0,
+      speedCnt: 0,
+    };
+  }
+
+  if (recSheet && recSheet.getLastRow() >= 2) {
+    var rRows = recSheet.getRange(2, 1, recSheet.getLastRow() - 1, 12).getValues();
+    for (var j = 0; j < rRows.length; j++) {
+      var sid2 = String(rRows[j][2]);
+      var st = map[sid2];
+      if (!st) continue;
+      var ts = new Date(String(rRows[j][1])).getTime();
+      if (isNaN(ts) || ts < cutoffMs) continue;
+      st.weeklyPractices += 1;
+      st.weeklyQuestions += (Number(rRows[j][5]) || 0) + (Number(rRows[j][7]) || 0);
+      var sp = Number(rRows[j][10]) || 0;
+      if (sp > 0) {
+        st.speedSum += sp;
+        st.speedCnt += 1;
+      }
+    }
+  }
+
+  if (wSheet && wSheet.getLastRow() >= 2) {
+    var wRows = wSheet.getRange(2, 1, wSheet.getLastRow() - 1, 7).getValues();
+    for (var k = 0; k < wRows.length; k++) {
+      var sid3 = String(wRows[k][0]);
+      if (map[sid3] && String(wRows[k][6]) === 'mastered') {
+        map[sid3].masteredCount += 1;
+      }
+    }
+  }
+
+  return Object.keys(map)
+    .map(function (sid) {
+      var s = map[sid];
+      return {
+        nickname: s.nickname,
+        classNo: s.classNo,
+        weeklyQuestions: s.weeklyQuestions,
+        weeklyPractices: s.weeklyPractices,
+        masteredCount: s.masteredCount,
+        avgSpeedQpm: s.speedCnt > 0 ? Math.round((s.speedSum / s.speedCnt) * 10) / 10 : 0,
+      };
+    })
+    .filter(function (item) { return item.weeklyQuestions > 0; })
+    .sort(function (a, b) {
+      if (b.weeklyQuestions !== a.weeklyQuestions) return b.weeklyQuestions - a.weeklyQuestions;
+      return b.masteredCount - a.masteredCount;
+    })
+    .slice(0, 10);
 }
 
 function handleTeacherAddQuestion_(q) {

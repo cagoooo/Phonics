@@ -86,6 +86,48 @@ export function PrintableReport({ job }: PrintableReportProps) {
             </div>
           ))}
         </div>
+      ) : job.layout === 'vertical' ? (
+        <>
+          {sounds.length > 0 && (
+            <div>
+              <div className="print-section-title">
+                壹、字音測驗【直書賽卷版】（共 {sounds.length} 題，由上而下、由右而左作答）
+              </div>
+              <div className="print-vertical-wrap">
+                {sounds.map((q, i) => (
+                  <div key={q.id} className="print-vertical-item">
+                    <span>
+                      {i + 1}、{renderPromptForPrint(q)}
+                    </span>
+                    <span className={`print-vertical-box ${job.showAnswers ? 'print-answer-red' : ''}`}>
+                      {job.showAnswers ? q.answer : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {shapes.length > 0 && (
+            <div className="print-page-break">
+              <div className="print-section-title">
+                貳、字形測驗【直書賽卷版】（共 {shapes.length} 題，由上而下、由右而左作答）
+              </div>
+              <div className="print-vertical-wrap">
+                {shapes.map((q, i) => (
+                  <div key={q.id} className="print-vertical-item">
+                    <span>
+                      {i + 1}、{renderPromptForPrint(q)}
+                    </span>
+                    <span className={`print-vertical-box ${job.showAnswers ? 'print-answer-red' : ''}`}>
+                      {job.showAnswers ? q.answer : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       ) : (
         <>
           {sounds.length > 0 && (

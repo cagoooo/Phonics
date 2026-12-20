@@ -1,20 +1,24 @@
-import { Flame, Gauge, Target, BookOpenCheck, ArrowRight, Trophy, AlertCircle } from 'lucide-react';
+import { Flame, Gauge, Target, BookOpenCheck, ArrowRight, Trophy, AlertCircle, Medal } from 'lucide-react';
 import type { DashboardStats } from '../lib/scoring';
-import type { QuestionCategory } from '../types';
+import type { QuestionCategory, WeeklyEffortEntry } from '../types';
 
 interface DashboardTabProps {
   stats: DashboardStats;
+  leaderboard: WeeklyEffortEntry[];
   onStartQuick: (category?: QuestionCategory) => void;
   onStartMock200: () => void;
   onStartWrongReview: () => void;
+  onStartPolyphoneTwin: () => void;
   onGoPrint: () => void;
 }
 
 export function DashboardTab({
   stats,
+  leaderboard,
   onStartQuick,
   onStartMock200,
   onStartWrongReview,
+  onStartPolyphoneTwin,
   onGoPrint,
 }: DashboardTabProps) {
   const speedReached = stats.avgSpeedQpm >= 20;
@@ -34,11 +38,12 @@ export function DashboardTab({
       >
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 text-amber-200 text-xs lg:text-sm font-bold">
-              <span>{stats.rank.badge}</span>
-              <span>目前稱號：{stats.rank.title}</span>
+            <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 px-3.5 py-1.5 rounded-full bg-white/15 text-amber-200 text-xs lg:text-sm font-bold">
+              <span className="whitespace-nowrap">{stats.rank.badge} 目前稱號：{stats.rank.title}</span>
               {stats.rank.nextTitle && (
-                <span className="opacity-85">· 距「{stats.rank.nextTitle}」進度 {progressToNext}%</span>
+                <span className="opacity-85 whitespace-nowrap">
+                  · 距「{stats.rank.nextTitle}」進度 {progressToNext}%
+                </span>
               )}
             </div>
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-snug">
@@ -64,6 +69,13 @@ export function DashboardTab({
               className="neo-press px-6 py-3.5 lg:px-7 lg:py-4 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold text-sm lg:text-base inline-flex items-center gap-2 cursor-pointer"
             >
               🏆 10 分鐘 200 題模擬
+            </button>
+            <button
+              type="button"
+              onClick={onStartPolyphoneTwin}
+              className="neo-press px-5 py-3.5 lg:px-6 lg:py-4 rounded-2xl bg-teal-600/90 hover:bg-teal-600 text-white font-bold text-sm lg:text-base inline-flex items-center gap-2 cursor-pointer"
+            >
+              👯 雙胞胎破音 PK
             </button>
           </div>
         </div>
@@ -188,16 +200,16 @@ export function DashboardTab({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
         {/* 左側：近 10 次進步趨勢 SVG 圖表 */}
         <div className="paper-card p-5 lg:col-span-7 flex flex-col">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 className="text-base lg:text-xl font-extrabold text-[#1e3a5f]">📈 近期成績與速度趨勢</h3>
               <p className="text-xs text-slate-500">顯示最近 10 次測驗分數（滿分 100）與每分鐘答題速度</p>
             </div>
-            <div className="flex items-center gap-3 text-xs font-semibold">
-              <span className="inline-flex items-center gap-1 text-[#1e3a5f]">
+            <div className="flex items-center gap-3 text-xs font-semibold shrink-0 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-[#1e3a5f] whitespace-nowrap">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#1e3a5f]" /> 分數
               </span>
-              <span className="inline-flex items-center gap-1 text-[#2d6a4f]">
+              <span className="inline-flex items-center gap-1 text-[#2d6a4f] whitespace-nowrap">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#2d6a4f]" /> 速度(題/分)
               </span>
             </div>
@@ -357,6 +369,54 @@ export function DashboardTab({
             ))}
           </div>
         </div>
+      </div>
+
+      {/* 去識別本週努力榮譽牆（不比高分，比努力量！） */}
+      <div className="paper-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base lg:text-xl font-extrabold text-[#1e3a5f] flex items-center gap-2">
+              <Medal className="w-5 h-5 text-amber-500" /> 本週努力榮譽牆（比刷題努力度，不比高分！）
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              採去識別暱稱保護隱私，只要本週認真刷題與消滅錯字，每個人都能上榜！
+            </p>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-extrabold">
+            最近 7 天雲端即時統計
+          </span>
+        </div>
+
+        {leaderboard.length === 0 ? (
+          <div className="p-6 rounded-2xl bg-[#fbf8f1] border border-dashed border-[#d6c9b2] text-center text-xs text-slate-600">
+            本週榮譽榜虛位以待！點右上角「選手登入同步」完成第一回練習，搶下本週頭香努力王 🏆
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {leaderboard.slice(0, 10).map((entry, idx) => (
+              <div
+                key={`${entry.nickname}-${idx}`}
+                className={`p-3.5 rounded-2xl border flex flex-col justify-between gap-2 ${
+                  idx === 0
+                    ? 'bg-gradient-to-br from-amber-50 to-white border-amber-300'
+                    : 'bg-[#fbf8f1] border-[#e5dcc9]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-base font-black text-[#1e3a5f]">
+                    {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}{' '}
+                    {entry.nickname}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-500">{entry.classNo}班</span>
+                </div>
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span className="text-[#1e3a5f]">本週 {entry.weeklyQuestions} 題</span>
+                  <span className="text-[#2d6a4f]">消滅 {entry.masteredCount} 錯字</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

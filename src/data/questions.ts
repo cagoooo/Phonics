@@ -1,9 +1,11 @@
 import type { Question, QuestionCategory, QuestionType } from '../types';
-import { SOUND_QUESTIONS } from './soundQuestions';
-import { SHAPE_QUESTIONS } from './shapeQuestions';
+import { SOUND_QUESTIONS as BASE_SOUND_QUESTIONS } from './soundQuestions';
+import { EXTRA_SOUND_QUESTIONS } from './soundQuestionsExtra';
+import { SHAPE_QUESTIONS as BASE_SHAPE_QUESTIONS } from './shapeQuestions';
+import { EXTRA_SHAPE_QUESTIONS } from './shapeQuestionsExtra';
 
-export { SOUND_QUESTIONS } from './soundQuestions';
-export { SHAPE_QUESTIONS } from './shapeQuestions';
+export const SOUND_QUESTIONS: Question[] = [...BASE_SOUND_QUESTIONS, ...EXTRA_SOUND_QUESTIONS];
+export const SHAPE_QUESTIONS: Question[] = [...BASE_SHAPE_QUESTIONS, ...EXTRA_SHAPE_QUESTIONS];
 
 export const BUILTIN_QUESTIONS: Question[] = [...SOUND_QUESTIONS, ...SHAPE_QUESTIONS];
 

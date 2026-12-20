@@ -199,4 +199,43 @@ body {
     page-break-before: always;
     break-before: page;
   }
+
+  /* 直書傳統全國賽正式試卷版型（由上往下、由右往左） */
+  #printable-report .print-vertical-wrap {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 8px 6px;
+    width: 100%;
+    max-height: 235mm;
+    font-size: 10.5pt;
+    line-height: 1.5;
+  }
+
+  #printable-report .print-vertical-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    border-left: 1px dotted #94a3b8;
+    padding: 3px 3px 3px 5px;
+    min-height: 44mm;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  #printable-report .print-vertical-box {
+    writing-mode: horizontal-tb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid #334155;
+    border-radius: 2px;
+    font-size: 9pt;
+    flex-shrink: 0;
+  }
 }

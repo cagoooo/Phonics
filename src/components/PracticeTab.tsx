@@ -15,7 +15,11 @@ import {
   Flame,
   Trophy,
   Zap,
+  Flag,
+  Split,
 } from 'lucide-react';
+import { HandwritingPad } from './HandwritingPad';
+import { PolyphoneTwinDrill } from './PolyphoneTwinDrill';
 import type { PracticeMode, PracticeRecord, Question, QuestionCategory, QuestionType, WrongWordEntry } from '../types';
 import { buildQuizSet, getMoeDictUrl, getMoeStrokeUrl } from '../data/questions';
 import { calculateCompetitionScore, calculateSpeedQpm } from '../lib/scoring';
@@ -35,7 +39,13 @@ import { setQuizActive } from '../lib/quizActivity';
 interface PracticeTabProps {
   allQuestions: Question[];
   wrongBook: WrongWordEntry[];
-  initialPreset?: { mode?: PracticeMode; category?: QuestionCategory } | null;
+  initialPreset?: {
+    mode?: PracticeMode;
+    category?: QuestionCategory | 'all';
+    type?: QuestionType | 'mixed';
+    count?: number;
+    title?: string;
+  } | null;
   onPresetConsumed: () => void;
   onCompleteSession: (
     record: PracticeRecord,
@@ -45,7 +55,7 @@ interface PracticeTabProps {
   onMarkWrongManual: (questionId: string) => void;
 }
 
-type Stage = 'setup' | 'running' | 'paperTimer' | 'flashcard' | 'summary';
+type Stage = 'setup' | 'running' | 'paperTimer' | 'flashcard' | 'polyphoneTwin' | 'summary';
 
 function renderHighlightedPhrase(q: Question) {
   if (q.type === 'shape') {
@@ -90,6 +100,9 @@ export function PracticeTab({
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [flaggedIds, setFlaggedIds] = useState<Set<string>>(() => new Set());
+  const [showWritePad, setShowWritePad] = useState(false);
+  const [activeTaskTitle, setActiveTaskTitle] = useState('');
   const [revealed, setRevealed] = useState(false);
   const [startTs, setStartTs] = useState(0);
   const [timeLeftSec, setTimeLeftSec] = useState<number | null>(null);
@@ -124,25 +137,75 @@ export function PracticeTab({
 
   // 通知 SwUpdateBanner 學生是否在測驗中
   useEffect(() => {
-    const busy = stage === 'running' || (stage === 'paperTimer' && paperRunning);
+    const busy =
+      stage === 'running' || stage === 'polyphoneTwin' || (stage === 'paperTimer' && paperRunning);
     setQuizActive(busy);
     return () => setQuizActive(false);
   }, [stage, paperRunning]);
 
-  // 處理從儀表板或錯字本帶來的快速開練指令
+  // 處理從儀表板、錯字本或老師派任務連結帶來的快速開練指令
   useEffect(() => {
     if (!initialPreset) return;
+    setActiveTaskTitle(initialPreset.title || '');
     if (initialPreset.mode === 'mock200') {
       startSession('mock200', { type: 'mixed', category: 'all', difficulty: 0, count: 200 });
     } else if (initialPreset.mode === 'wrongReview') {
       startWrongReviewSession();
-    } else if (initialPreset.category) {
-      setCategory(initialPreset.category);
-      startSession('quick', { type: 'mixed', category: initialPreset.category, difficulty: 0, count: 20 });
+    } else if (initialPreset.mode === 'polyphoneTwin') {
+      setStage('polyphoneTwin');
+    } else if (initialPreset.category || initialPreset.count || initialPreset.type) {
+      const cat = initialPreset.category || 'all';
+      setCategory(cat);
+      startSession('quick', {
+        type: initialPreset.type || 'mixed',
+        category: cat,
+        difficulty: 0,
+        count: initialPreset.count || 20,
+      });
     }
     onPresetConsumed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPreset]);
+
+  // 鍵盤快捷鍵（作答中支援 1/2/3/4 選答、Enter 下一題、左右方向鍵切題、F 標記待檢查）
+  useEffect(() => {
+    if (stage !== 'running') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const curQ = questions[currentIdx];
+      if (!curQ) return;
+
+      if (mode !== 'zhuyinBuild' && !revealed && ['1', '2', '3', '4'].includes(e.key)) {
+        const choice = curQ.choices[Number(e.key) - 1];
+        if (choice) {
+          e.preventDefault();
+          handleSelectChoice(choice);
+        }
+        return;
+      }
+      if (e.key === 'Enter' && revealed) {
+        e.preventDefault();
+        handleNextQuestion();
+        return;
+      }
+      if (mode === 'mock200') {
+        if (e.key === 'ArrowLeft' && currentIdx > 0) {
+          e.preventDefault();
+          setCurrentIdx((i) => Math.max(0, i - 1));
+        } else if (e.key === 'ArrowRight' && currentIdx + 1 < questions.length) {
+          e.preventDefault();
+          setCurrentIdx((i) => Math.min(questions.length - 1, i + 1));
+        } else if (e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          toggleFlag(curQ.id);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, mode, questions, currentIdx, revealed, answers]);
 
   // 計時器（使用真實時間戳防切頁漂移）
   useEffect(() => {
@@ -224,6 +287,8 @@ export function PracticeTab({
     setQuestions(list);
     setCurrentIdx(0);
     setAnswers({});
+    setFlaggedIds(new Set());
+    setShowWritePad(chosenMode === 'strokeDrill');
     setRevealed(false);
     resetZhuyinBuilder();
     warned2Min.current = false;
@@ -352,6 +417,25 @@ export function PracticeTab({
     const built = assembleZhuyin(zInitial, zMedial, zFinal, zTone);
     if (!built) return;
     handleSelectChoice(built);
+  };
+
+  const toggleFlag = (qid: string) => {
+    setFlaggedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(qid)) next.delete(qid);
+      else next.add(qid);
+      return next;
+    });
+  };
+
+  const jumpToNextUnanswered = () => {
+    for (let step = 1; step <= questions.length; step++) {
+      const idx = (currentIdx + step) % questions.length;
+      if (!answers[questions[idx].id]) {
+        setCurrentIdx(idx);
+        return;
+      }
+    }
   };
 
   const handleNextQuestion = () => {
@@ -497,14 +581,35 @@ export function PracticeTab({
                 <PenTool className="w-5 h-5" />
               </span>
               <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800">
-                防扣分必練
+                含九宮格手寫
               </span>
             </div>
             <h3 className="text-base font-extrabold text-[#1e3a5f] mt-3 group-hover:text-[#c84b31]">
-              ✍️ 字形魔鬼筆畫辨析
+              ✍️ 字形魔鬼筆畫＋手寫畫布
             </h3>
             <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-              專攻形近字與成語易錯字，逐題亮出紅字魔鬼筆畫口訣＋教育部筆順網一鍵查證
+              專攻形近字與成語易錯字，內建九宮格手寫畫布＋紅字標準標楷體疊圖比對！
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStage('polyphoneTwin')}
+            className="paper-card p-5 text-left hover:border-[#1e3a5f] hover:shadow-md transition cursor-pointer group"
+          >
+            <div className="flex items-center justify-between">
+              <span className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                <Split className="w-5 h-5" />
+              </span>
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800">
+                32 組經典對照
+              </span>
+            </div>
+            <h3 className="text-base font-extrabold text-[#1e3a5f] mt-3 group-hover:text-[#c84b31]">
+              👯 破音字雙胞胎對決
+            </h3>
+            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+              同字雙詞並列 PK（說服 vs 遊說、千載難逢 vs 載歌載舞），記憶效率翻倍！
             </p>
           </button>
 
@@ -796,6 +901,33 @@ export function PracticeTab({
     );
   }
 
+  // ==================== STAGE: POLYPHONE TWIN DRILL ====================
+  if (stage === 'polyphoneTwin') {
+    return (
+      <PolyphoneTwinDrill
+        onExit={() => setStage('setup')}
+        onFinish={(correctPairs, totalPairs, durationSec) => {
+          const score = calculateCompetitionScore(correctPairs * 2, totalPairs * 2, 0, 0);
+          const speedQpm = calculateSpeedQpm(totalPairs * 2, durationSec);
+          const rec: PracticeRecord = {
+            recordId: `twin-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            mode: 'polyphoneTwin',
+            soundCorrect: correctPairs * 2,
+            soundTotal: totalPairs * 2,
+            shapeCorrect: 0,
+            shapeTotal: 0,
+            score,
+            durationSec,
+            speedQpm,
+            wrongIds: [],
+          };
+          onCompleteSession(rec, [], []);
+        }}
+      />
+    );
+  }
+
   // ==================== STAGE: FLASHCARD ====================
   if (stage === 'flashcard') {
     const q = questions[currentIdx];
@@ -999,10 +1131,32 @@ export function PracticeTab({
     (q.type === 'sound' ? compareZhuyin(userAns, q.answer) : userAns.trim() === q.answer.trim());
   const builtZhuyin = assembleZhuyin(zInitial, zMedial, zFinal, zTone);
   const answeredCount = Object.keys(answers).length;
+  const unansweredCount = questions.length - answeredCount;
   const pct = Math.round(((currentIdx + 1) / questions.length) * 100);
+  const isFlagged = flaggedIds.has(q.id);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-4">
+    <div
+      className={
+        mode === 'mock200'
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start'
+          : 'max-w-5xl mx-auto space-y-4'
+      }
+    >
+      <div className="space-y-4 min-w-0">
+        {activeTaskTitle && (
+          <div className="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs font-extrabold text-amber-900 flex items-center justify-between">
+            <span>📌 老師指定任務：{activeTaskTitle}</span>
+            <button
+              type="button"
+              onClick={() => setActiveTaskTitle('')}
+              className="text-amber-700 hover:underline cursor-pointer"
+            >
+              知道了
+            </button>
+          </div>
+        )}
+
       {/* 頂部進度與計時狀態條 */}
       <div className="paper-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
@@ -1014,7 +1168,7 @@ export function PracticeTab({
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           <span
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold tabular-nums ${
               timeLeftSec !== null && timeLeftSec <= 60
@@ -1032,7 +1186,7 @@ export function PracticeTab({
               onClick={() => finishRunningSession()}
               className="px-3 py-1 rounded-full bg-[#2d6a4f] text-white text-xs font-bold cursor-pointer"
             >
-              提前交卷（已答 {answeredCount}）
+              交卷（已答 {answeredCount}/{questions.length}）
             </button>
           )}
           <button
@@ -1051,10 +1205,40 @@ export function PracticeTab({
 
       {/* 主題目卡 */}
       <div className="paper-card p-6 sm:p-8 text-center space-y-5">
-        <div className="text-xs font-bold text-slate-500">
-          {q.type === 'sound'
-            ? '請選出標紅國字在此詞語中的【教育部審訂正確讀音】'
-            : '請依注音與詞義選出空格中【教育部標準正確國字】'}
+        <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-500">
+          <span className="hidden sm:inline">⌨️ 鍵盤 1–4 速選{mode === 'mock200' ? ' · ←/→ 切題 · F 標記' : ' · Enter 下一題'}</span>
+          <span className="mx-auto sm:mx-0">
+            {q.type === 'sound'
+              ? '選出標紅字的【教育部審訂讀音】'
+              : '依注音選出空格【教育部標準國字】'}
+          </span>
+          {mode === 'mock200' ? (
+            <button
+              type="button"
+              onClick={() => toggleFlag(q.id)}
+              className={`px-2.5 py-1 rounded-full border text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
+                isFlagged
+                  ? 'bg-amber-100 border-amber-400 text-amber-900'
+                  : 'bg-white border-[#d6c9b2] text-slate-600'
+              }`}
+            >
+              <Flag className="w-3.5 h-3.5" /> {isFlagged ? '已標記' : '標記待查'}
+            </button>
+          ) : q.type === 'shape' ? (
+            <button
+              type="button"
+              onClick={() => setShowWritePad((v) => !v)}
+              className={`px-3 py-1 rounded-full border text-xs font-bold cursor-pointer ${
+                showWritePad
+                  ? 'bg-[#c84b31] text-white border-[#c84b31]'
+                  : 'bg-white text-[#1e3a5f] border-[#d6c9b2]'
+              }`}
+            >
+              ✍️ {showWritePad ? '收起手寫格' : '九宮格手寫'}
+            </button>
+          ) : (
+            <span className="hidden sm:inline" />
+          )}
         </div>
 
         <div className="py-2">{renderHighlightedPhrase(q)}</div>
@@ -1062,6 +1246,18 @@ export function PracticeTab({
         {q.type === 'shape' && (
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#fdf0ec] border border-[#f5c2b6] text-[#c84b31] font-extrabold text-lg">
             注音：{q.targetChar}
+          </div>
+        )}
+
+        {/* 九宮格手寫默寫畫布（字形題可展開，魔鬼筆畫特訓預設開啟） */}
+        {q.type === 'shape' && showWritePad && mode !== 'mock200' && (
+          <div className="flex justify-center pt-1">
+            <HandwritingPad
+              targetChar={q.answer}
+              hintZhuyin={q.targetChar}
+              strokeTip={q.strokeTip}
+              defaultShowOverlay={revealed}
+            />
           </div>
         )}
 
@@ -1187,7 +1383,7 @@ export function PracticeTab({
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3.5 lg:gap-5 max-w-2xl mx-auto pt-2">
-            {q.choices.map((choice) => {
+            {q.choices.map((choice, cIdx) => {
               const isSelected = userAns === choice;
               const isCorrectChoice =
                 q.type === 'sound' ? compareZhuyin(choice, q.answer) : choice === q.answer;
@@ -1211,10 +1407,13 @@ export function PracticeTab({
                   type="button"
                   disabled={revealed}
                   onClick={() => handleSelectChoice(choice)}
-                  className={`neo-press min-h-[64px] px-4 py-3 rounded-2xl border-2 font-extrabold transition cursor-pointer ${
-                    q.type === 'shape' ? 'font-kai text-3xl' : 'text-2xl'
+                  className={`neo-press relative min-h-[68px] lg:min-h-[82px] px-4 py-3 rounded-2xl border-2 font-extrabold transition cursor-pointer ${
+                    q.type === 'shape' ? 'font-kai text-3xl lg:text-4xl' : 'text-2xl lg:text-3xl'
                   } ${btnStyle}`}
                 >
+                  <span className="hidden sm:inline-flex absolute top-2 left-2.5 text-[11px] font-mono opacity-45">
+                    {cIdx + 1}
+                  </span>
                   {choice}
                 </button>
               );
@@ -1315,6 +1514,61 @@ export function PracticeTab({
           </div>
         )}
       </div>
+      </div>
+
+      {/* 200 題正式模擬考右側即時答題卡側欄（電腦版 sticky 可獨立捲動） */}
+      {mode === 'mock200' && (
+        <aside className="paper-card p-4 space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-110px)] lg:overflow-y-auto overscroll-contain">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="font-extrabold text-[#1e3a5f] text-sm">📋 200 題即時答題卡</h4>
+            <span className="text-xs font-bold text-[#2d6a4f]">
+              {answeredCount} / {questions.length}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+            <span className="px-2 py-0.5 rounded bg-[#eaf5ef] text-[#2d6a4f]">綠＝已答</span>
+            <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900">橘＝標記 ({flaggedIds.size})</span>
+            <span className="px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-600">
+              白＝未答 ({unansweredCount})
+            </span>
+          </div>
+
+          {unansweredCount > 0 && (
+            <button
+              type="button"
+              onClick={jumpToNextUnanswered}
+              className="w-full py-2 rounded-xl bg-[#f3ede0] hover:bg-[#1e3a5f] hover:text-white text-[#1e3a5f] text-xs font-bold cursor-pointer transition"
+            >
+              ⚡ 跳到下一題未作答（剩 {unansweredCount} 題）
+            </button>
+          )}
+
+          <div className="grid grid-cols-10 gap-1">
+            {questions.map((item, i) => {
+              const isCur = i === currentIdx;
+              const isAns = Boolean(answers[item.id]);
+              const isFlg = flaggedIds.has(item.id);
+              let tile = 'bg-white border-slate-300 text-slate-600 hover:border-[#1e3a5f]';
+              if (isFlg) tile = 'bg-amber-100 border-amber-400 text-amber-900';
+              else if (isAns) tile = 'bg-[#eaf5ef] border-[#2d6a4f] text-[#1b4332]';
+              if (isCur) tile += ' ring-2 ring-[#c84b31] font-black';
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setCurrentIdx(i)}
+                  className={`h-7 rounded border text-[11px] font-bold flex items-center justify-center cursor-pointer transition ${tile}`}
+                  title={`第 ${i + 1} 題（${item.type === 'sound' ? '字音' : '字形'}）`}
+                >
+                  {i + 1}
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

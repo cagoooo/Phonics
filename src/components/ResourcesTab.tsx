@@ -37,7 +37,7 @@ export function ResourcesTab() {
               彙整教育部官方審訂工具、各縣市與名校歷屆考古題、口碑線上練習站、評審扣分地雷與 8 週指導計畫
             </p>
           </div>
-          <form onSubmit={openDict} className="flex gap-2 w-full md:w-auto md:min-w-[340px]">
+          <form onSubmit={openDict} className="flex gap-2 w-full md:w-auto md:min-w-[420px] lg:min-w-[500px]">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input

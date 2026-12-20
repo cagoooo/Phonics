@@ -10,7 +10,9 @@ import {
   Copy,
   Check,
   PlusCircle,
+  Link2,
 } from 'lucide-react';
+import { buildTaskShareUrl } from '../lib/taskLink';
 import type {
   PrintJobConfig,
   Question,
@@ -48,6 +50,13 @@ export function TeacherWarRoom({
   const [letter, setLetter] = useState('');
   const [letterLoading, setLetterLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  // 老師一鍵派任務連結
+  const [taskCat, setTaskCat] = useState<QuestionCategory | 'all'>('成語易錯字');
+  const [taskType, setTaskType] = useState<QuestionType | 'mixed'>('mixed');
+  const [taskCount, setTaskCount] = useState<number>(30);
+  const [taskTitle, setTaskTitle] = useState<string>('本週成語易錯字特訓');
+  const [taskCopied, setTaskCopied] = useState(false);
 
   // 雲端校本新增題目表單
   const [newType, setNewType] = useState<QuestionType>('sound');
@@ -436,6 +445,93 @@ export function TeacherWarRoom({
             )}
           </div>
         )}
+
+        {/* 老師一鍵派發指定任務連結 */}
+        <div className="paper-card p-5 space-y-3 border-2 border-[#1e3a5f]/20">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-extrabold text-[#1e3a5f] flex items-center gap-1.5">
+                <Link2 className="w-4 h-4 text-[#c84b31]" /> 📨 一鍵產生學生指定任務連結
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                貼到班級 LINE 群組，學生點開網址就會直接跳進老師指定的題型與題數開練！
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <select
+              value={taskCat}
+              onChange={(e) => setTaskCat(e.target.value as QuestionCategory | 'all')}
+              className="px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-xs font-bold"
+            >
+              <option value="all">全部分類混合</option>
+              <option value="破音多音字">破音多音字</option>
+              <option value="日常易誤讀">日常易誤讀</option>
+              <option value="聲調與鼻音">聲調與鼻音</option>
+              <option value="形近字辨析">形近字辨析</option>
+              <option value="成語易錯字">成語易錯字</option>
+              <option value="歷屆高頻題">歷屆高頻題</option>
+              <option value="校本自訂">校本自訂</option>
+            </select>
+            <select
+              value={taskType}
+              onChange={(e) => setTaskType(e.target.value as QuestionType | 'mixed')}
+              className="px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-xs font-bold"
+            >
+              <option value="mixed">字音＋字形混合</option>
+              <option value="sound">純字音</option>
+              <option value="shape">純字形</option>
+            </select>
+            <select
+              value={taskCount}
+              onChange={(e) => setTaskCount(Number(e.target.value))}
+              className="px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-xs font-bold"
+            >
+              <option value={15}>15 題</option>
+              <option value={20}>20 題</option>
+              <option value={30}>30 題</option>
+              <option value={50}>50 題</option>
+              <option value={100}>100 題</option>
+            </select>
+            <input
+              type="text"
+              value={taskTitle}
+              onChange={(e) => setTaskTitle(e.target.value)}
+              placeholder="任務名稱（如：第4週回家練習）"
+              className="px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-xs"
+            />
+          </div>
+          {(() => {
+            const shareUrl = buildTaskShareUrl(`${window.location.origin}${window.location.pathname}`, {
+              category: taskCat,
+              type: taskType,
+              count: taskCount,
+              title: taskTitle,
+            });
+            return (
+              <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                <input
+                  type="text"
+                  readOnly
+                  value={shareUrl}
+                  className="flex-1 px-3 py-2 rounded-xl border border-[#d6c9b2] bg-[#fbf8f1] text-xs font-mono text-slate-700"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(shareUrl);
+                    setTaskCopied(true);
+                    setTimeout(() => setTaskCopied(false), 2000);
+                  }}
+                  className="neo-press px-5 py-2.5 rounded-xl bg-[#c84b31] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  {taskCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  {taskCopied ? '已複製任務網址！' : '複製派任務網址'}
+                </button>
+              </div>
+            );
+          })()}
+        </div>
 
         {/* 全隊共同高頻錯字 Top 20 + 直接寫入雲端試算表校本題庫 */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

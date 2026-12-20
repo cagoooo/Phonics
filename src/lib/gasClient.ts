@@ -3,6 +3,7 @@ import type {
   Question,
   StudentProfile,
   TeacherDashboardData,
+  WeeklyEffortEntry,
   WrongWordEntry,
 } from '../types';
 import { loadGasUrl, loadRetryQueue, saveRetryQueue } from './storage';
@@ -171,6 +172,15 @@ export async function fetchCloudCustomQuestions(): Promise<Question[]> {
   try {
     const data = await postGas<{ questions: Question[] }>('getCustomQuestions', {});
     return data.questions || [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchWeeklyLeaderboard(): Promise<WeeklyEffortEntry[]> {
+  try {
+    const data = await postGas<{ entries: WeeklyEffortEntry[] }>('getWeeklyLeaderboard', {});
+    return data.entries || [];
   } catch {
     return [];
   }
