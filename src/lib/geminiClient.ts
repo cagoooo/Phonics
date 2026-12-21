@@ -2,10 +2,12 @@ import type { Question, TeacherStudentSummary } from '../types';
 import { loadGeminiKey } from './storage';
 
 const PREFERRED_MODELS = [
-  'gemini-2.5-flash-lite',
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.8-flash',
 ];
+// gemini-2.x 已停用或不開放新金鑰（2026-12-01 起新金鑰會 404），不列入
+const isRetired = (m: string) => /^gemini-[12]\./.test(m);
 
 async function pickModel(apiKey: string): Promise<string> {
   try {
@@ -22,7 +24,7 @@ async function pickModel(apiKey: string): Promise<string> {
     for (const pref of PREFERRED_MODELS) {
       if (available.has(pref)) return pref;
     }
-    const firstFlash = Array.from(available).find((m) => /flash/i.test(m));
+    const firstFlash = Array.from(available).find((m) => /flash/i.test(m) && !isRetired(m));
     return firstFlash || PREFERRED_MODELS[0];
   } catch {
     return PREFERRED_MODELS[0];
