@@ -6,6 +6,7 @@ import type {
   WeeklyEffortEntry,
   WrongWordEntry,
 } from '../types';
+import { toPublicNickname } from './publicNickname';
 import { loadGasUrl, loadRetryQueue, saveRetryQueue } from './storage';
 
 export async function hashPin(rawPin: string, salt = 'smes-phonics-v1'): Promise<string> {
@@ -180,7 +181,14 @@ export async function fetchCloudCustomQuestions(): Promise<Question[]> {
 export async function fetchWeeklyLeaderboard(): Promise<WeeklyEffortEntry[]> {
   try {
     const data = await postGas<{ entries: WeeklyEffortEntry[] }>('getWeeklyLeaderboard', {});
-    return data.entries || [];
+    // 後端若仍是舊版會帶出班級與原始暱稱，這裡只挑出可公開的欄位
+    return (data.entries || []).map((e) => ({
+      nickname: toPublicNickname(e.nickname),
+      weeklyQuestions: e.weeklyQuestions,
+      weeklyPractices: e.weeklyPractices,
+      masteredCount: e.masteredCount,
+      avgSpeedQpm: e.avgSpeedQpm,
+    }));
   } catch {
     return [];
   }

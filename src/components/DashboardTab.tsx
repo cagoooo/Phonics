@@ -379,7 +379,7 @@ export function DashboardTab({
               <Medal className="w-5 h-5 text-amber-500" /> 本週努力榮譽牆（比刷題努力度，不比高分！）
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              採去識別暱稱保護隱私，只要本週認真刷題與消滅錯字，每個人都能上榜！
+              只顯示去識別暱稱，不公開班級與座號；只要本週認真刷題與消滅錯字，每個人都能上榜！
             </p>
           </div>
           <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-extrabold">
@@ -402,13 +402,10 @@ export function DashboardTab({
                     : 'bg-[#fbf8f1] border-[#e5dcc9]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-base font-black text-[#1e3a5f]">
-                    {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}{' '}
-                    {entry.nickname}
-                  </span>
-                  <span className="text-[11px] font-bold text-slate-500">{entry.classNo}班</span>
-                </div>
+                <span className="text-base font-black text-[#1e3a5f]">
+                  {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}{' '}
+                  {entry.nickname}
+                </span>
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="text-[#1e3a5f]">本週 {entry.weeklyQuestions} 題</span>
                   <span className="text-[#2d6a4f]">消滅 {entry.masteredCount} 錯字</span>

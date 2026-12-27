@@ -100,9 +100,9 @@ export interface PrintJobConfig {
   layout?: 'horizontal' | 'vertical';
 }
 
+/** 公開榮譽榜資料：不可加入班級、座號或學號 */
 export interface WeeklyEffortEntry {
   nickname: string;
-  classNo: string;
   weeklyQuestions: number;
   weeklyPractices: number;
   masteredCount: number;

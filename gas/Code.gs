@@ -3,7 +3,7 @@
  * 使用 clasp -u school 部署，綁定 Google 試算表。
  */
 
-var GAS_VERSION = '1.2.0';
+var GAS_VERSION = '1.2.2';
 
 var SHEET_STUDENTS = '學生名冊';
 var SHEET_RECORDS = '練習紀錄';
@@ -517,6 +517,30 @@ function buildTeacherDashboard_() {
   };
 }
 
+/**
+ * 公開榮譽榜用的暱稱去識別：移除班級座號、遮住疑似本名。
+ * 規則與前端 src/lib/publicNickname.ts 相同，修改時兩邊要一起改（publicNickname.test.ts 會同時驗證）。
+ */
+function publicNickname_(raw) {
+  var anonymous = '神秘選手';
+  var name = String(raw === null || raw === undefined ? '' : raw)
+    .replace(/[0-9０-９一二三四五六七八九十]+\s*(?:年級|年|班|號)|[甲乙丙丁戊己庚辛忠孝仁愛信義和平]\s*班|[0-9０-９]+/g, '')
+    .replace(/^[\s\-_－—・·.,，、()（）]+|[\s\-_－—・·.,，、()（）]+$/g, '');
+  if (!name || name === anonymous) return anonymous;
+
+  // 2～4 個純中文字很可能是本名，遮住中間的字（王小明 → 王O明）
+  var compact = name.replace(/\s+/g, '');
+  if (/^\p{Script=Han}{2,4}$/u.test(compact)) {
+    var chars = Array.from(compact);
+    if (chars.length === 2) return chars[0] + 'O';
+    return chars[0] + 'O'.repeat(chars.length - 2) + chars[chars.length - 1];
+  }
+  return name.slice(0, 12);
+}
+
+/**
+ * 本週努力榜（免登入即可讀取，只能回傳去識別資料，不可加入班級、座號或學號）
+ */
 function buildWeeklyLeaderboard_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var stuSheet = ss.getSheetByName(SHEET_STUDENTS);
@@ -532,8 +556,7 @@ function buildWeeklyLeaderboard_() {
     var classNo = String(sRows[i][1]);
     if (classNo === '0') continue;
     map[sid] = {
-      nickname: String(sRows[i][3] || (classNo + '班選手')).slice(0, 12),
-      classNo: classNo,
+      nickname: publicNickname_(sRows[i][3]),
       weeklyQuestions: 0,
       weeklyPractices: 0,
       masteredCount: 0,
@@ -575,7 +598,6 @@ function buildWeeklyLeaderboard_() {
       var s = map[sid];
       return {
         nickname: s.nickname,
-        classNo: s.classNo,
         weeklyQuestions: s.weeklyQuestions,
         weeklyPractices: s.weeklyPractices,
         masteredCount: s.masteredCount,
