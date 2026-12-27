@@ -764,7 +764,7 @@ export function TeacherWarRoom({
                   type="text"
                   value={newAnswer}
                   onChange={(e) => setNewAnswer(e.target.value)}
-                  placeholder={newType === 'sound' ? '正解（ㄕㄨㄛ）' : '正解（副）'}
+                  placeholder={newType === 'sound' ? '正解（ㄕㄨㄟˋ）' : '正解（副）'}
                   className="px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
                 />
               </div>
