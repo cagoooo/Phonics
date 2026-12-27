@@ -3,7 +3,7 @@
  * 使用 clasp -u school 部署，綁定 Google 試算表。
  */
 
-var GAS_VERSION = '1.5.0';
+var GAS_VERSION = '1.5.1';
 
 var SHEET_STUDENTS = '學生名冊';
 var SHEET_RECORDS = '練習紀錄';
@@ -617,6 +617,27 @@ function wrongRow_(studentId, w) {
   ]);
 }
 
+/**
+ * 這筆練習真正作答的題數（r 是「練習紀錄」的一列）
+ * 只有 200 題模擬考可以留白，答對加答錯就是有作答的；其他練習每題都會作答，照總題數算
+ */
+function answeredCount_(r) {
+  var total = (Number(r[5]) || 0) + (Number(r[7]) || 0);
+  if (String(r[3]) !== 'mock200') return total;
+  try {
+    return Math.min(total, (Number(r[4]) || 0) + (Number(r[6]) || 0) + JSON.parse(String(r[11])).length);
+  } catch (e) {
+    return total;
+  }
+}
+
+/** 每分鐘作答幾題：模擬考用真正作答的題數重算，不採信網站送來的數字 */
+function answeredSpeed_(r) {
+  var durationSec = Number(r[9]) || 0;
+  if (String(r[3]) !== 'mock200' || durationSec <= 0) return Number(r[10]) || 0;
+  return Math.round((answeredCount_(r) / durationSec) * 600) / 10;
+}
+
 function buildTeacherDashboard_(cls) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var stuSheet = ss.getSheetByName(SHEET_STUDENTS);
@@ -655,9 +676,9 @@ function buildTeacherDashboard_(cls) {
       var st = stuMap[sid2];
       if (!st) continue;
       st.practiceCount += 1;
-      st.totalQuestions += (Number(r[5]) || 0) + (Number(r[7]) || 0);
+      st.totalQuestions += answeredCount_(r);
       st.scoreSum += Number(r[8]) || 0;
-      var sp = Number(r[10]) || 0;
+      var sp = answeredSpeed_(r);
       if (sp > 0) {
         st.speedSum += sp;
         st.speedCnt += 1;
@@ -800,8 +821,8 @@ function buildWeeklyLeaderboard_(cls) {
       var ts = new Date(String(rRows[j][1])).getTime();
       if (isNaN(ts) || ts < cutoffMs) continue;
       st.weeklyPractices += 1;
-      st.weeklyQuestions += (Number(rRows[j][5]) || 0) + (Number(rRows[j][7]) || 0);
-      var sp = Number(rRows[j][10]) || 0;
+      st.weeklyQuestions += answeredCount_(rRows[j]);
+      var sp = answeredSpeed_(rRows[j]);
       if (sp > 0) {
         st.speedSum += sp;
         st.speedCnt += 1;

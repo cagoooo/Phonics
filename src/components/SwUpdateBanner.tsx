@@ -7,7 +7,7 @@ const ACK_KEY = 'phonics_sw_ack_ver';
 const DISMISS_KEY = 'phonics_sw_dismiss_ver';
 const LAST_SEEN_KEY = 'phonics_last_seen_build';
 const PAGE_BUILD_VERSION = typeof __BUILD_VERSION__ !== 'undefined' ? __BUILD_VERSION__ : '1.0.0-localdev';
-const WHATS_NEW = '模擬考沒作答的題目不會再放進錯字攻克本，只留真的答錯的，結算頁可以點開看沒作答的正解';
+const WHATS_NEW = '練習題數和作答速度改成只算真的有作答的題目，模擬考留白的不再列入';
 
 function getWorkerVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {

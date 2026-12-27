@@ -88,7 +88,7 @@ describe('scoring', () => {
         score: 93,
         durationSec: 540,
         speedQpm: 22.2,
-        wrongIds: ['S001'],
+        wrongIds: ['S001', 'S002', 'S003', 'S004', 'S005', 'S006', 'F001', 'F002', 'F003', 'F004', 'F005', 'F006', 'F007', 'F008'],
       },
     ];
     const wrongs: WrongWordEntry[] = [

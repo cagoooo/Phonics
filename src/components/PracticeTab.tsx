@@ -395,9 +395,8 @@ export function PracticeTab({
       gradeAnswers(questions, ansMap, activeWrongIds);
     const wrongIds = wrong.map((q) => q.id);
 
-    const totalQ = soundTotal + shapeTotal;
     const score = calculateCompetitionScore(soundCorrect, soundTotal, shapeCorrect, shapeTotal);
-    const speedQpm = calculateSpeedQpm(totalQ, durationSec);
+    const speedQpm = calculateSpeedQpm(questions.length - unanswered.length, durationSec);
     const record: PracticeRecord = {
       recordId: `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       timestamp: new Date().toISOString(),

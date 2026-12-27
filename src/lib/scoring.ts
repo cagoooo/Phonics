@@ -61,6 +61,19 @@ export function calculateSpeedQpm(totalQuestions: number, durationSec: number): 
   return Math.round((totalQuestions / minutes) * 10) / 10;
 }
 
+/**
+ * 一筆練習真正作答的字音、字形題數與速度，算法要和 gas/Code.gs 的 answeredCount_ 一致
+ * 只有 200 題模擬考可以留白，答對加答錯就是有作答的；其他練習照總題數算
+ */
+function answeredEffort(r: PracticeRecord, typeOf: Map<string, Question['type']>) {
+  if (r.mode !== 'mock200') return { sound: r.soundTotal, shape: r.shapeTotal, speedQpm: r.speedQpm };
+  const isShape = (id: string) => (typeOf.get(id) ?? (id.startsWith('F') ? 'shape' : 'sound')) === 'shape';
+  const wrongShape = r.wrongIds.filter(isShape).length;
+  const sound = Math.min(r.soundTotal, r.soundCorrect + r.wrongIds.length - wrongShape);
+  const shape = Math.min(r.shapeTotal, r.shapeCorrect + wrongShape);
+  return { sound, shape, speedQpm: calculateSpeedQpm(sound + shape, r.durationSec) };
+}
+
 const RANKS: Array<{ title: string; badge: string; minQuestions: number; minAcc: number }> = [
   { title: '字音字形狀元', badge: '👑', minQuestions: 2000, minAcc: 92 },
   { title: '校隊主將', badge: '🏆', minQuestions: 1000, minAcc: 88 },
@@ -107,9 +120,12 @@ export function computeDashboardStats(
     (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
   );
 
+  const typeOf = new Map(allQuestions.map((q) => [q.id, q.type]));
   let totalSoundQuestions = 0;
+  let soundTotalSum = 0;
   let totalSoundCorrect = 0;
   let totalShapeQuestions = 0;
+  let shapeTotalSum = 0;
   let totalShapeCorrect = 0;
   let scoreSum = 0;
   let speedSum = 0;
@@ -117,13 +133,16 @@ export function computeDashboardStats(
 
   const daySet = new Set<string>();
   for (const r of sorted) {
-    totalSoundQuestions += r.soundTotal;
+    const effort = answeredEffort(r, typeOf);
+    totalSoundQuestions += effort.sound;
+    soundTotalSum += r.soundTotal;
     totalSoundCorrect += r.soundCorrect;
-    totalShapeQuestions += r.shapeTotal;
+    totalShapeQuestions += effort.shape;
+    shapeTotalSum += r.shapeTotal;
     totalShapeCorrect += r.shapeCorrect;
     scoreSum += r.score;
-    if (r.speedQpm > 0) {
-      speedSum += r.speedQpm;
+    if (effort.speedQpm > 0) {
+      speedSum += effort.speedQpm;
       speedCount += 1;
     }
     daySet.add(toLocalDayKey(r.timestamp));
@@ -133,9 +152,9 @@ export function computeDashboardStats(
   const avgScore = sorted.length > 0 ? Math.round((scoreSum / sorted.length) * 10) / 10 : 0;
   const avgSpeedQpm = speedCount > 0 ? Math.round((speedSum / speedCount) * 10) / 10 : 0;
   const soundAccuracyPct =
-    totalSoundQuestions > 0 ? Math.round((totalSoundCorrect / totalSoundQuestions) * 100) : 0;
+    soundTotalSum > 0 ? Math.round((totalSoundCorrect / soundTotalSum) * 100) : 0;
   const shapeAccuracyPct =
-    totalShapeQuestions > 0 ? Math.round((totalShapeCorrect / totalShapeQuestions) * 100) : 0;
+    shapeTotalSum > 0 ? Math.round((totalShapeCorrect / shapeTotalSum) * 100) : 0;
 
   // Streak calculation ending today or yesterday
   let streakDays = 0;
@@ -189,7 +208,7 @@ export function computeDashboardStats(
     return {
       label: `${d.getMonth() + 1}/${d.getDate()} #${i + 1}`,
       score: r.score,
-      speedQpm: r.speedQpm,
+      speedQpm: answeredEffort(r, typeOf).speedQpm,
       soundPct: r.soundTotal > 0 ? Math.round((r.soundCorrect / r.soundTotal) * 100) : null,
       shapePct: r.shapeTotal > 0 ? Math.round((r.shapeCorrect / r.shapeTotal) * 100) : null,
     };
