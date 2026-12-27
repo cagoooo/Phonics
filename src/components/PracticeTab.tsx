@@ -1139,7 +1139,7 @@ export function PracticeTab({
     <div
       className={
         mode === 'mock200'
-          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start'
+          ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22.5rem] gap-5 items-start'
           : 'max-w-5xl mx-auto space-y-4'
       }
     >
@@ -1216,7 +1216,7 @@ export function PracticeTab({
             <button
               type="button"
               onClick={() => toggleFlag(q.id)}
-              className={`px-2.5 py-1 rounded-full border text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-full border text-xs font-bold inline-flex shrink-0 whitespace-nowrap items-center gap-1 cursor-pointer ${
                 isFlagged
                   ? 'bg-amber-100 border-amber-400 text-amber-900'
                   : 'bg-white border-[#d6c9b2] text-slate-600'
@@ -1228,7 +1228,7 @@ export function PracticeTab({
             <button
               type="button"
               onClick={() => setShowWritePad((v) => !v)}
-              className={`px-3 py-1 rounded-full border text-xs font-bold cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full border text-xs font-bold cursor-pointer ${
                 showWritePad
                   ? 'bg-[#c84b31] text-white border-[#c84b31]'
                   : 'bg-white text-[#1e3a5f] border-[#d6c9b2]'
@@ -1275,7 +1275,7 @@ export function PracticeTab({
                 type="button"
                 disabled={revealed}
                 onClick={resetZhuyinBuilder}
-                className="px-3 py-1.5 rounded-xl border border-[#d6c9b2] bg-white text-xs font-bold text-slate-600 inline-flex items-center gap-1 cursor-pointer"
+                className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl border border-[#d6c9b2] bg-white text-xs font-bold text-slate-600 inline-flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> 清除
               </button>
@@ -1423,12 +1423,12 @@ export function PracticeTab({
 
         {/* 200 題模擬考跳題列 */}
         {mode === 'mock200' && (
-          <div className="pt-3 flex items-center justify-between text-xs text-slate-500 border-t border-[#efe8da]">
+          <div className="pt-3 flex items-center justify-between gap-2 text-xs text-slate-500 border-t border-[#efe8da]">
             <button
               type="button"
               disabled={currentIdx === 0}
               onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-              className="px-3 py-1.5 rounded-lg border border-[#d6c9b2] disabled:opacity-40 cursor-pointer"
+              className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[#d6c9b2] disabled:opacity-40 cursor-pointer"
             >
               ← 上一題
             </button>
@@ -1440,7 +1440,7 @@ export function PracticeTab({
                   ? setCurrentIdx((i) => i + 1)
                   : finishRunningSession()
               }
-              className="px-3 py-1.5 rounded-lg border border-[#d6c9b2] font-bold text-[#1e3a5f] cursor-pointer"
+              className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-[#d6c9b2] font-bold text-[#1e3a5f] cursor-pointer"
             >
               {currentIdx + 1 < questions.length ? '先跳過 →' : '交卷結算'}
             </button>
@@ -1456,23 +1456,23 @@ export function PracticeTab({
                 : 'bg-[#fdf0ec] border-[#f2b8a8]'
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-extrabold text-sm">
                 {isRightNow ? (
                   <>
-                    <CheckCircle2 className="w-5 h-5 text-[#2d6a4f]" />
+                    <CheckCircle2 className="w-5 h-5 shrink-0 text-[#2d6a4f]" />
                     <span className="text-[#1b4332]">答對了！正解：{q.answer}</span>
                   </>
                 ) : (
                   <>
-                    <XCircle className="w-5 h-5 text-[#c84b31]" />
+                    <XCircle className="w-5 h-5 shrink-0 text-[#c84b31]" />
                     <span className="text-[#9b2c1a]">
                       差一點！正解是「{q.answer}」（已自動收進錯字攻克本）
                     </span>
                   </>
                 )}
               </div>
-              <div className="flex gap-1.5">
+              <div className="flex gap-1.5 shrink-0 whitespace-nowrap">
                 <a
                   href={getMoeDictUrl(q.type === 'sound' ? q.targetChar : q.answer)}
                   target="_blank"
