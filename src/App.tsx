@@ -364,7 +364,7 @@ export default function App() {
                 </div>
 
                 {/* 右上雲端同步狀態膠囊 */}
-                <div className="flex items-center gap-2 self-start sm:self-center">
+                <div className="flex items-center gap-2 self-start sm:self-center sm:shrink-0">
                   <button
                     type="button"
                     onClick={() => setAuthOpen(true)}

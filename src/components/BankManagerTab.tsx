@@ -318,7 +318,7 @@ export function BankManagerTab({
                 saveGeminiKey(geminiKey);
                 setMsg(geminiKey.trim() ? '✅ 已儲存本機 Gemini API 金鑰' : '已清除本機 Gemini API 金鑰');
               }}
-              className="px-4 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+              className="shrink-0 whitespace-nowrap px-4 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-bold cursor-pointer"
             >
               儲存設定
             </button>

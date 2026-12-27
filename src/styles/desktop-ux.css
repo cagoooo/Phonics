@@ -1,6 +1,6 @@
 /* ============================================================
- * 💻 電腦版寬螢幕善用寬度與大字級系統（依 rwd-desktop-width-utilization 規範）
- * 僅套用於 @media screen，絕不影響 @media print 紙本考卷排版與手機 375px
+ * 💻 平板與電腦版善用寬度與大字級系統（依 rwd-desktop-width-utilization 規範）
+ * 僅套用於 @media screen，絕不影響 @media print 紙本考卷排版
  * ============================================================ */
 
 :root {
@@ -44,8 +44,17 @@
   }
 }
 
-/* 桌機端墊高最小字級與點擊目標，消除整頁偏小毛病（手機維持原行動尺寸） */
-@media screen and (min-width: 1024px) {
+/* 手機：最小字一律 13px，標籤（10、11px）和旁邊的說明文字（text-xs）一起墊高，才不會標籤反而比較大 */
+:root {
+  --text-xs: 0.8125rem;
+}
+.screen-app-shell .text-\[10px\],
+.screen-app-shell .text-\[11px\] {
+  font-size: var(--text-xs);
+}
+
+/* 平板直放起套用大字級：744px 是 iPad mini 直放的寬度，轉成直的字才不會突然縮小 */
+@media screen and (min-width: 744px) {
   .screen-app-shell .text-\[10px\],
   .screen-app-shell .text-\[11px\] {
     font-size: var(--fs-xs) !important;
@@ -62,15 +71,17 @@
     line-height: 1.65 !important;
   }
 
-  .screen-app-shell .paper-card {
-    padding: 1.5rem;
-    border-radius: 22px;
-  }
-
   .screen-app-shell input:not([type="checkbox"]):not([type="radio"]),
   .screen-app-shell select {
     min-height: 46px;
     font-size: var(--fs-base) !important;
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  .screen-app-shell .paper-card {
+    padding: 1.5rem;
+    border-radius: 22px;
   }
 
   .screen-app-shell table th {

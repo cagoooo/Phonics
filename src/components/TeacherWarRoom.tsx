@@ -442,7 +442,7 @@ export function TeacherWarRoom({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse min-w-[680px]">
+              <table className="w-full text-sm border-collapse min-w-[600px]">
                 <thead>
                   <tr className="bg-[#1e3a5f] text-white text-left text-xs">
                     <th className="py-2.5 px-3 rounded-tl-xl">班級座號／代號</th>
@@ -461,9 +461,9 @@ export function TeacherWarRoom({
                         {st.nickname}{' '}
                         <span className="text-xs font-normal text-slate-500 whitespace-nowrap">({seatLabel(st)})</span>
                       </td>
-                      <td className="py-2.5 px-3">{st.practiceCount} 次</td>
-                      <td className="py-2.5 px-3 font-bold">{st.totalQuestions} 題</td>
-                      <td className="py-2.5 px-3 font-bold text-[#1e3a5f]">{st.avgScore} 分</td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">{st.practiceCount} 次</td>
+                      <td className="py-2.5 px-3 font-bold whitespace-nowrap">{st.totalQuestions} 題</td>
+                      <td className="py-2.5 px-3 font-bold text-[#1e3a5f] whitespace-nowrap">{st.avgScore} 分</td>
                       <td className="py-2.5 px-3">
                         <span
                           className={`px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${
@@ -475,9 +475,9 @@ export function TeacherWarRoom({
                           {st.avgSpeedQpm} 題/分
                         </span>
                       </td>
-                      <td className="py-2.5 px-3 font-bold text-[#c84b31]">{st.activeWrongCount} 字</td>
+                      <td className="py-2.5 px-3 font-bold text-[#c84b31] whitespace-nowrap">{st.activeWrongCount} 字</td>
                       <td className="py-2.5 px-3">
-                        <div className="flex gap-2 whitespace-nowrap">
+                        <div className="flex flex-col lg:flex-row gap-2 whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => {

@@ -41,7 +41,7 @@ export function DashboardTab({
           background: 'linear-gradient(135deg, #15263d 0%, #1e3a5f 58%, #2a5284 100%)',
         }}
       >
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
           <div className="space-y-3 max-w-3xl">
             <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 px-3.5 py-1.5 rounded-full bg-white/15 text-amber-200 text-xs lg:text-sm font-bold">
               <span className="whitespace-nowrap">{stats.rank.badge} 目前稱號：{stats.rank.title}</span>

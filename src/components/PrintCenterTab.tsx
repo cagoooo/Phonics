@@ -105,7 +105,7 @@ export function PrintCenterTab({
             <button
               type="button"
               onClick={regenerate200}
-              className="px-3 py-1 rounded-lg bg-white border border-[#d6c9b2] font-bold text-[#1e3a5f] cursor-pointer hover:bg-[#f3ede0]"
+              className="shrink-0 whitespace-nowrap px-3 py-1 rounded-lg bg-white border border-[#d6c9b2] font-bold text-[#1e3a5f] cursor-pointer hover:bg-[#f3ede0]"
             >
               🎲 重新換一份卷
             </button>

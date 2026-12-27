@@ -99,7 +99,7 @@ export function PolyphoneTwinDrill({ onExit, onFinish }: PolyphoneTwinDrillProps
         <button
           type="button"
           onClick={onExit}
-          className="px-3.5 py-1.5 rounded-full border border-[#d6c9b2] text-xs font-bold text-slate-600 hover:bg-[#f3ede0] cursor-pointer"
+          className="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full border border-[#d6c9b2] text-xs font-bold text-slate-600 hover:bg-[#f3ede0] cursor-pointer"
         >
           返回道場
         </button>
