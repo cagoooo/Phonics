@@ -58,6 +58,10 @@ const { appVersion, buildVersion } = getStableBuildVersion();
 
 export default defineConfig({
   base: './',
+  build: {
+    // Vite 7 起預設只支援 Safari 16.4／Chrome 111 以上，這裡維持原本範圍以相容學校舊平板
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+  },
   plugins: [react(), tailwindcss(), pwaVersionStampPlugin()],
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
