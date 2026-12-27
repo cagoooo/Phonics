@@ -136,7 +136,7 @@ export async function syncStudentData(
   profile: StudentProfile,
   records: PracticeRecord[],
   wrongBook: WrongWordEntry[],
-): Promise<{ ok: boolean; queued: boolean }> {
+): Promise<{ ok: boolean; queued: boolean; pinChanged?: boolean }> {
   if (!loadGasUrl()) {
     return { ok: false, queued: false };
   }
@@ -152,7 +152,7 @@ export async function syncStudentData(
       wrongBook,
     });
     return { ok: true, queued: false };
-  } catch {
+  } catch (err) {
     const prev = loadRetryQueue();
     prev.push({
       id: `q-${Date.now()}`,
@@ -162,7 +162,7 @@ export async function syncStudentData(
       wrongBook,
     });
     saveRetryQueue(prev);
-    return { ok: false, queued: true };
+    return { ok: false, queued: true, pinChanged: err instanceof Error && err.message.includes('INVALID_PIN') };
   }
 }
 
@@ -223,6 +223,22 @@ export async function fetchTeacherDashboard(
 ): Promise<TeacherDashboardData> {
   const teacherPinHash = await hashPin(teacherPin, 'smes-phonics-teacher-v1');
   return postGas<TeacherDashboardData>('teacherDashboard', { classId, teacherPinHash });
+}
+
+export async function resetStudentPin(
+  teacherPin: string,
+  classId: string,
+  student: { classNo: string; seatNo: string },
+  newPin: string,
+): Promise<void> {
+  const teacherPinHash = await hashPin(teacherPin, 'smes-phonics-teacher-v1');
+  await postGas('teacherResetStudentPin', {
+    classId,
+    teacherPinHash,
+    classNo: student.classNo,
+    seatNo: student.seatNo,
+    newPinHash: await hashPin(newPin),
+  });
 }
 
 export async function teacherAddCloudQuestion(

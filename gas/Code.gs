@@ -3,7 +3,7 @@
  * 使用 clasp -u school 部署，綁定 Google 試算表。
  */
 
-var GAS_VERSION = '1.3.0';
+var GAS_VERSION = '1.4.0';
 
 var SHEET_STUDENTS = '學生名冊';
 var SHEET_RECORDS = '練習紀錄';
@@ -17,6 +17,7 @@ var HOME_CLASS_ID = 'smes';
 var HOME_CLASS_NAME = '石門國小';
 var MAX_CLASSES_PER_HOUR = 300;
 var MAX_TEACHER_PIN_FAILS = 10;
+var MAX_STUDENT_PIN_FAILS = 5;
 
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
@@ -94,6 +95,11 @@ function doPost(e) {
       verifyTeacherPin_(cls, payload.teacherPinHash);
       return jsonOut_({ ok: true, data: buildTeacherDashboard_(cls) });
     }
+    if (action === 'teacherResetStudentPin') {
+      var ownCls = resolveClass_(payload.classId);
+      verifyTeacherPin_(ownCls, payload.teacherPinHash);
+      return jsonOut_({ ok: true, data: handleResetStudentPin_(ownCls, payload) });
+    }
     if (action === 'teacherAddQuestion') {
       // 校本題庫是全站共用的，只有石門管理密碼可以寫入
       verifyTeacherPin_(resolveClass_(HOME_CLASS_ID), payload.teacherPinHash);
@@ -135,6 +141,51 @@ function verifyTeacherPin_(cls, providedHash) {
     throw new Error('INVALID_TEACHER_PIN');
   }
   cache.remove(failKey);
+}
+
+function studentPinFailKey_(studentId) {
+  return 'studentPinFail:' + studentId;
+}
+
+/**
+ * 核對學生通關碼，10 分鐘內錯 5 組就暫時鎖住。登入與同步都要走這裡，否則可以改從另一邊猜。
+ * 只計算「不同的」錯誤通關碼：老師重設後，舊平板會一直送同一組舊碼，不能因此把學生鎖住。
+ */
+function verifyStudentPin_(studentRow, providedHash) {
+  var cache = CacheService.getScriptCache();
+  var failKey = studentPinFailKey_(studentRow[0]);
+  var wrongHashes = JSON.parse(cache.get(failKey) || '[]');
+  if (wrongHashes.length >= MAX_STUDENT_PIN_FAILS) throw new Error('TOO_MANY_ATTEMPTS');
+
+  if (String(studentRow[4]) !== providedHash) {
+    var wrong = providedHash.slice(0, 64);
+    if (wrongHashes.indexOf(wrong) < 0) {
+      wrongHashes.push(wrong);
+      cache.put(failKey, JSON.stringify(wrongHashes), 600);
+    }
+    throw new Error('INVALID_PIN');
+  }
+  cache.remove(failKey);
+}
+
+/** 學生忘記通關碼時由老師重設：只改通關碼那一格，練習紀錄不動 */
+function handleResetStudentPin_(cls, p) {
+  var newPinHash = String(p.newPinHash || '');
+  if (!/^[0-9a-f]{64}$/.test(newPinHash)) throw new Error('INVALID_NEW_PIN');
+  var studentId = buildStudentId_(cls, String(p.classNo || '').trim(), String(p.seatNo || '').trim());
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_STUDENTS);
+    var found = findStudentRow_(sh, studentId);
+    if (!found) throw new Error('STUDENT_NOT_FOUND');
+    sh.getRange(found.rowNum, 5).setValue(newPinHash);
+    CacheService.getScriptCache().remove(studentPinFailKey_(studentId));
+    return { reset: true };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // ==================== 班級專屬連結 ====================
@@ -355,9 +406,7 @@ function handleStudentAuth_(p) {
       sh.appendRow(safeRow_([studentId, classNo, seatNo, nickname, pinHash, nowIso, nowIso]));
       isNew = true;
     } else {
-      if (String(found.values[4]) !== pinHash) {
-        throw new Error('INVALID_PIN');
-      }
+      verifyStudentPin_(found.values, pinHash);
       nickname = String(found.values[3] || nickname);
       sh.getRange(found.rowNum, 7).setValue(nowIso);
     }
@@ -444,9 +493,8 @@ function handleSyncStudentData_(p) {
 
     var stuSheet = ss.getSheetByName(SHEET_STUDENTS);
     var found = findStudentRow_(stuSheet, studentId);
-    if (!found || String(found.values[4]) !== pinHash) {
-      throw new Error('INVALID_PIN');
-    }
+    if (!found) throw new Error('INVALID_PIN');
+    verifyStudentPin_(found.values, pinHash);
     stuSheet.getRange(found.rowNum, 7).setValue(new Date().toISOString());
 
     // 寫入新練習紀錄（依 recordId 去重）

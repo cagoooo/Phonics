@@ -25,13 +25,12 @@ import { parseTaskFromSearch } from './lib/taskLink';
 import { computeDashboardStats } from './lib/scoring';
 import { mergeWrongBooks, recordCorrectReview, recordWrongAttempt } from './lib/srs';
 import {
+  isDataOwner,
   loadActiveClass,
   loadCustomQuestions,
-  loadDataOwner,
   loadRecords,
   loadStudentProfile,
   loadWrongBook,
-  ownerKey,
   saveActiveClass,
   saveCustomQuestions,
   saveDataOwner,
@@ -79,6 +78,7 @@ export default function App() {
   const [customQuestions, setCustomQuestions] = useState<Question[]>(() => loadCustomQuestions());
   const [activeClass, setActiveClass] = useState<ClassInfo | null>(() => loadActiveClass());
   const [pendingClassLink, setPendingClassLink] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [syncState, setSyncState] = useState<'local' | 'synced' | 'syncing' | 'queued'>(() =>
     loadStudentProfile() ? 'synced' : 'local',
   );
@@ -200,6 +200,13 @@ export default function App() {
     setSyncState('syncing');
     const res = await syncStudentData(prof, nextRecords, nextWrong);
     setSyncState(res.ok ? 'synced' : res.queued ? 'queued' : 'local');
+    // 等待期間可能已經換人登入，只有還是同一個人時才請他重新登入
+    const current = loadStudentProfile();
+    if (res.pinChanged && current?.studentId === prof.studentId && current.pinHash === prof.pinHash) {
+      logout();
+      setAuthNotice('你的通關碼已經變更，請用新的通關碼重新登入，這台裝置上的練習都還在，登入後會自動上傳');
+      setAuthOpen(true);
+    }
     if (res.ok) {
       void fetchWeeklyLeaderboard(classIdOf(prof)).then((entries) => {
         if (entries.length > 0) setLeaderboard(entries);
@@ -249,8 +256,7 @@ export default function App() {
     customQuestions: Question[];
   }) => {
     // 共用電腦換人登入時，本機留下的是前一位的紀錄，不能併進新帳號
-    const owner = loadDataOwner();
-    const isSamePerson = !owner || owner === ownerKey(payload.profile);
+    const isSamePerson = isDataOwner(payload.profile);
     const localRecords = isSamePerson ? records : [];
     const localWrong = isSamePerson ? wrongBook : [];
     saveDataOwner(payload.profile);
@@ -541,7 +547,11 @@ export default function App() {
 
         <StudentAuthModal
           open={authOpen}
-          onClose={() => setAuthOpen(false)}
+          onClose={() => {
+            setAuthOpen(false);
+            setAuthNotice('');
+          }}
+          notice={authNotice}
           currentProfile={profile}
           activeClass={activeClass}
           pendingClassLink={pendingClassLink}

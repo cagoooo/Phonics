@@ -225,10 +225,11 @@ export interface PracticeRecord {
 
 所有寫入與查詢皆透過 `POST /exec`（`Content-Type: text/plain;charset=utf-8`）傳送 `{ action, payload }`：
 - `ping`（`doGet` 亦支援唯讀健康檢查）：回傳 `{ ok: true, version, customQuestionCount }`（絕不回傳個資）。
-- `studentAuth`：輸入 `{ classNo, seatNo, pinHash, nickname? }`；若帳號不存在則建立並回傳雲端現有紀錄＋錯題＋校本題庫；若已存在則比對 `pinHash`，錯誤回 `INVALID_PIN`。班級為 `0` 時自動寫入 `測試紀錄` 分頁不汙染正式名單。
+- `studentAuth`：輸入 `{ classNo, seatNo, pinHash, nickname? }`；若帳號不存在則建立並回傳雲端現有紀錄＋錯題＋校本題庫；若已存在則比對 `pinHash`，錯誤回 `INVALID_PIN`。同一學號 10 分鐘內錯 5 組不同的通關碼（登入與同步合計）會回 `TOO_MANY_ATTEMPTS`。班級為 `0` 時自動寫入 `測試紀錄` 分頁不汙染正式名單。
 - `syncStudentData`：驗證 `studentId + pinHash` 後，寫入新 `PracticeRecord`（依 `recordId` 去重）並合併更新 `錯題追蹤`（以最新時間戳與較高錯誤次數為準）。
 - `getCustomQuestions`：公開唯讀取得 `校本題庫` 中 `enabled = TRUE` 的題目。
 - `teacherDashboard`：驗證 `teacherPinHash` 與 `ScriptProperties.TEACHER_PIN_HASH` 相符後，回傳全隊學生統計總表、全隊共同高頻錯字 Top 20、各生最近紀錄。
+- `teacherResetStudentPin`（v1.4.0）：驗證該班教師密碼後，以 `newPinHash` 覆寫該生的通關碼並解除鎖定，只能重設自己班的學生。
 - `teacherAddQuestion`：驗證教師密碼後，新增一筆題目至 `校本題庫` 分頁。
 
 ---

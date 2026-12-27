@@ -8,6 +8,8 @@ import { loadGasUrl, saveGasUrl } from '../lib/storage';
 interface StudentAuthModalProps {
   open: boolean;
   onClose: () => void;
+  /** 為什麼需要重新登入，例如老師重設了通關碼 */
+  notice: string;
   currentProfile: StudentProfile | null;
   activeClass: ClassInfo | null;
   /** 網址帶了班級連結但還沒確認成功（連線失敗或連結有誤） */
@@ -28,6 +30,7 @@ interface StudentAuthModalProps {
 export function StudentAuthModal({
   open,
   onClose,
+  notice,
   currentProfile,
   activeClass,
   pendingClassLink,
@@ -96,15 +99,18 @@ export function StudentAuthModal({
         nickname: nickname.trim() || `${classNo.trim()}班${seatNo.trim().padStart(2, '0')}號`,
       });
       onAuthenticated(res);
+      setPin(''); // 共用電腦登出後，不留給下一位
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : '連線失敗';
       if (msg.includes('INVALID_PIN')) {
         setError(
           linkClassId
-            ? '這組班級座號已註冊過，但 4 碼通關碼不相符，請再確認或請指導老師重設'
-            : '通關碼不相符；如果你是用班級連結加入的，請先點老師給的連結再登入',
+            ? '這組班級座號已註冊過，但 4 碼通關碼不相符，忘記的話可以請老師到戰情室幫你重設'
+            : '通關碼不相符；如果你是用班級連結加入的，請先點老師給的連結再登入，忘記通關碼可以請老師重設',
         );
+      } else if (msg.includes('TOO_MANY_ATTEMPTS')) {
+        setError('通關碼錯太多次，先休息 10 分鐘再試；忘記的話可以請老師到戰情室重設，馬上就能登入');
       } else if (msg.includes('CLASS_LINK_REQUIRED')) {
         setError('請先加入班級：點老師給的班級連結，或把連結貼到上面的欄位');
       } else if (msg.includes('CLASS_NOT_FOUND')) {
@@ -181,6 +187,14 @@ export function StudentAuthModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+            {notice && (
+              <div
+                role="status"
+                className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-sm font-semibold text-amber-900 leading-relaxed"
+              >
+                🔑 {notice}
+              </div>
+            )}
             {activeClass ? (
               <div className="p-3 rounded-xl bg-[#eaf5ef] border border-[#b7e4c7] flex items-center justify-between gap-3">
                 <div className="min-w-0">

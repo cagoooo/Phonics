@@ -91,12 +91,14 @@ export function ownerKey(p: StudentProfile): string {
   return `${p.classNo}-${p.seatNo}-${p.pinHash}`;
 }
 
-export function loadDataOwner(): string {
-  return safeRead<string>(KEYS.dataOwner, '');
+/** 本機紀錄是否屬於這位學生；學號相同就是同一個帳號，老師重設過通關碼也算 */
+export function isDataOwner(p: StudentProfile): boolean {
+  const [key, studentId] = safeRead<string>(KEYS.dataOwner, '').split('|');
+  return !key || key === ownerKey(p) || studentId === p.studentId;
 }
 
 export function saveDataOwner(p: StudentProfile): void {
-  safeWrite(KEYS.dataOwner, ownerKey(p));
+  safeWrite(KEYS.dataOwner, `${ownerKey(p)}|${p.studentId}`);
 }
 
 export function loadCustomQuestions(): Question[] {

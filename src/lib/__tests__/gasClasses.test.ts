@@ -174,6 +174,106 @@ describe('老師與榮譽牆只看得到自己的班', () => {
   });
 });
 
+describe('學生通關碼連錯會暫時鎖住', () => {
+  let a: string;
+  beforeEach(() => {
+    a = createClass('甲隊', 'teacherA');
+    auth(a, '501', '08', '1234');
+    auth(a, '501', '09', '1234');
+  });
+
+  it('錯 5 組不同的通關碼後，連正確的也先擋下，不影響其他同學', () => {
+    for (const pin of ['0001', '0002', '0003', '0004', '0005']) {
+      expect(auth(a, '501', '08', pin).error).toBe('INVALID_PIN');
+    }
+    expect(auth(a, '501', '08', '1234').error).toBe('TOO_MANY_ATTEMPTS');
+    expect(sync(a, '501', '08', '1234', []).error).toBe('TOO_MANY_ATTEMPTS');
+    expect(auth(a, '501', '09', '1234').ok).toBe(true);
+  });
+
+  it('從同步功能猜通關碼也一樣會鎖住', () => {
+    for (const pin of ['0001', '0002', '0003', '0004', '0005']) {
+      expect(sync(a, '501', '08', pin, []).error).toBe('INVALID_PIN');
+    }
+    expect(auth(a, '501', '08', '1234').error).toBe('TOO_MANY_ATTEMPTS');
+  });
+
+  it('舊平板一直送同一組舊通關碼只算錯一次，不會把學生自己鎖住', () => {
+    for (let i = 0; i < 20; i++) expect(sync(a, '501', '08', '0001', []).error).toBe('INVALID_PIN');
+    expect(auth(a, '501', '08', '1234').ok).toBe(true);
+  });
+
+  it('登入成功後重新計算錯誤次數', () => {
+    for (const round of ['1', '2']) {
+      for (const n of ['1', '2', '3', '4']) auth(a, '501', '08', `00${round}${n}`);
+      expect(auth(a, '501', '08', '1234').ok).toBe(true);
+    }
+  });
+});
+
+describe('老師重設學生通關碼', () => {
+  let a: string;
+  let b: string;
+  const reset = (classId: string, teacher: string, classNo: string, seatNo: string, pin: string) =>
+    gas.post('teacherResetStudentPin', {
+      classId, teacherPinHash: teacher, classNo, seatNo, newPinHash: studentHash(pin),
+    });
+
+  beforeEach(() => {
+    a = createClass('甲隊', 'teacherA');
+    b = createClass('乙隊', 'teacherB');
+    for (const id of [a, b, 'smes']) {
+      auth(id, '501', '08', '1234');
+      sync(id, '501', '08', '1234', [record(`r-${id}`)], [{ questionId: 'Q1', wrongCount: 2 }]);
+    }
+  });
+
+  it('新通關碼可登入、舊的失效，只改通關碼那一格', () => {
+    const before = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(gas.sheets).map(([k, v]) => [k, v.rows]))));
+    expect(reset(a, teacherHash('teacherA'), '501', '8', '5678').ok).toBe(true);
+
+    const row = before['學生名冊'].findIndex((r: unknown[]) => r[0] === `${a}-501-08`);
+    before['學生名冊'][row][4] = studentHash('5678');
+    expect(Object.fromEntries(Object.entries(gas.sheets).map(([k, v]) => [k, v.rows]))).toEqual(before);
+
+    expect(auth(a, '501', '08', '1234').error).toBe('INVALID_PIN');
+    const login = auth(a, '501', '08', '5678');
+    expect(login.data.isNew).toBe(false);
+    expect(login.data.records).toHaveLength(1);
+    expect(login.data.wrongBook).toHaveLength(1);
+  });
+
+  it('重設後馬上解除鎖定', () => {
+    for (let i = 1; i <= 5; i++) auth(a, '501', '08', `000${i}`);
+    reset(a, teacherHash('teacherA'), '501', '08', '5678');
+    expect(auth(a, '501', '08', '5678').ok).toBe(true);
+  });
+
+  it('只能重設自己班的學生，別班同班級座號不受影響', () => {
+    expect(reset(b, teacherHash('teacherA'), '501', '08', '5678').error).toBe('INVALID_TEACHER_PIN');
+    expect(reset('smes', teacherHash('teacherA'), '501', '08', '5678').error).toBe('INVALID_TEACHER_PIN');
+
+    expect(reset(a, teacherHash('teacherA'), '501', '08', '5678').ok).toBe(true);
+    expect(auth(b, '501', '08', '1234').ok).toBe(true);
+    expect(auth('smes', '501', '08', '1234').ok).toBe(true);
+  });
+
+  it('石門老師用原本的管理密碼也能重設', () => {
+    expect(reset('smes', HOME_PIN, '501', '08', '5678').ok).toBe(true);
+    expect(auth('', '501', '08', '5678').ok).toBe(true);
+    expect(auth(a, '501', '08', '1234').ok).toBe(true);
+  });
+
+  it('找不到學生或通關碼格式不對時不寫入', () => {
+    const teacher = teacherHash('teacherA');
+    expect(reset(a, teacher, '501', '30', '5678').error).toBe('STUDENT_NOT_FOUND');
+    expect(gas.post('teacherResetStudentPin', {
+      classId: a, teacherPinHash: teacher, classNo: '501', seatNo: '08', newPinHash: '5678',
+    }).error).toBe('INVALID_NEW_PIN');
+    expect(auth(a, '501', '08', '1234').ok).toBe(true);
+  });
+});
+
 describe('試算表公式注入', () => {
   it('使用者輸入的文字一律存成純文字', () => {
     const evil = '=IMPORTXML("https://evil.test")';
