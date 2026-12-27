@@ -35,9 +35,12 @@ import {
 import { playCorrectFx, playTimeUpBell, playWarningChime, playWrongFx } from '../lib/soundFx';
 import { loadSoundEnabled, saveSoundEnabled } from '../lib/storage';
 import { setQuizActive } from '../lib/quizActivity';
+import { MOCK_LIMIT_SEC, clearPracticeSnapshot, loadResumable, savePracticeSnapshot } from '../lib/practiceResume';
 
 interface PracticeTabProps {
   allQuestions: Question[];
+  /** 目前登入的學生（沒登入是空字串），沒做完的練習只給本人接著做 */
+  ownerId: string;
   wrongBook: WrongWordEntry[];
   initialPreset?: {
     mode?: PracticeMode;
@@ -45,6 +48,7 @@ interface PracticeTabProps {
     type?: QuestionType | 'mixed';
     count?: number;
     title?: string;
+    taskKey?: string;
   } | null;
   onPresetConsumed: () => void;
   onCompleteSession: (
@@ -82,6 +86,7 @@ function renderHighlightedPhrase(q: Question) {
 
 export function PracticeTab({
   allQuestions,
+  ownerId,
   wrongBook,
   initialPreset,
   onPresetConsumed,
@@ -102,7 +107,7 @@ export function PracticeTab({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [flaggedIds, setFlaggedIds] = useState<Set<string>>(() => new Set());
   const [showWritePad, setShowWritePad] = useState(false);
-  const [activeTaskTitle, setActiveTaskTitle] = useState('');
+  const [activeTask, setActiveTask] = useState({ title: '', key: '' });
   const [revealed, setRevealed] = useState(false);
   const [startTs, setStartTs] = useState(0);
   const [timeLeftSec, setTimeLeftSec] = useState<number | null>(null);
@@ -125,6 +130,9 @@ export function PracticeTab({
   // 閃卡模式狀態
   const [flashFlip, setFlashFlip] = useState(false);
 
+  // 按「不做了」清掉進度後，重新畫一次設定頁
+  const [, setDiscardCount] = useState(0);
+
   // 結算結果
   const [lastRecord, setLastRecord] = useState<PracticeRecord | null>(null);
   const [sessionWrongQuestions, setSessionWrongQuestions] = useState<Question[]>([]);
@@ -143,10 +151,26 @@ export function PracticeTab({
     return () => setQuizActive(false);
   }, [stage, paperRunning]);
 
+  // 作答途中隨時留一份進度，不小心離開時可以接著做
+  useEffect(() => {
+    if (stage !== 'running' || !questions[currentIdx]) return;
+    savePracticeSnapshot({
+      owner: ownerId,
+      mode,
+      title: activeTask.title,
+      taskKey: activeTask.key,
+      items: questions.map((q) => [q.id, q.phrase]),
+      currentId: questions[currentIdx].id,
+      answers,
+      flagged: [...flaggedIds],
+      startTs,
+      savedAt: Date.now(),
+    });
+  }, [stage, ownerId, mode, activeTask, questions, currentIdx, answers, flaggedIds, startTs]);
+
   // 處理從儀表板、錯字本或老師派任務連結帶來的快速開練指令
   useEffect(() => {
     if (!initialPreset) return;
-    setActiveTaskTitle(initialPreset.title || '');
     if (initialPreset.mode === 'mock200') {
       startSession('mock200', { type: 'mixed', category: 'all', difficulty: 0, count: 200 });
     } else if (initialPreset.mode === 'wrongReview') {
@@ -163,6 +187,7 @@ export function PracticeTab({
         count: initialPreset.count || 20,
       });
     }
+    setActiveTask({ title: initialPreset.title || '', key: initialPreset.taskKey || '' });
     onPresetConsumed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPreset]);
@@ -210,7 +235,7 @@ export function PracticeTab({
   // 計時器（使用真實時間戳防切頁漂移）
   useEffect(() => {
     if (stage !== 'running' || !startTs) return;
-    const limitSec = mode === 'mock200' ? 600 : null;
+    const limitSec = mode === 'mock200' ? MOCK_LIMIT_SEC : null;
     const id = setInterval(() => {
       const elapsed = Math.max(1, Math.floor((Date.now() - startTs) / 1000));
       setElapsedSec(elapsed);
@@ -295,7 +320,31 @@ export function PracticeTab({
     warned1Min.current = false;
     setStartTs(Date.now());
     setElapsedSec(0);
-    setTimeLeftSec(chosenMode === 'mock200' ? 600 : null);
+    setTimeLeftSec(chosenMode === 'mock200' ? MOCK_LIMIT_SEC : null);
+    setActiveTask({ title: '', key: '' });
+    setStage('running');
+  };
+
+  const resumeSession = () => {
+    const r = loadResumable(ownerId, allQuestions);
+    if (!r) return;
+    const elapsed = Math.max(0, Math.floor((Date.now() - r.startTs) / 1000));
+    const left = r.mode === 'mock200' ? Math.max(0, MOCK_LIMIT_SEC - elapsed) : null;
+    setMode(r.mode);
+    setQuestions(r.questions);
+    setCurrentIdx(r.currentIdx);
+    setAnswers(r.answers);
+    setFlaggedIds(new Set(r.flagged));
+    setShowWritePad(r.mode === 'strokeDrill');
+    // 一般練習停在已作答的題目時，把解析也接回來
+    setRevealed(r.mode !== 'mock200' && Boolean(r.answers[r.questions[r.currentIdx].id]));
+    resetZhuyinBuilder();
+    warned2Min.current = left !== null && left <= 120;
+    warned1Min.current = left !== null && left <= 60;
+    setStartTs(r.startTs);
+    setElapsedSec(elapsed);
+    setTimeLeftSec(left);
+    setActiveTask({ title: r.title, key: r.taskKey });
     setStage('running');
   };
 
@@ -318,6 +367,7 @@ export function PracticeTab({
     setStartTs(Date.now());
     setElapsedSec(0);
     setTimeLeftSec(null);
+    setActiveTask({ title: '', key: '' });
     setStage('running');
   };
 
@@ -337,7 +387,8 @@ export function PracticeTab({
 
   const finishRunningSession = (overrideAnswers?: Record<string, string>) => {
     const ansMap = overrideAnswers || answers;
-    const durationSec = Math.max(1, Math.floor((Date.now() - startTs) / 1000));
+    const spentSec = Math.max(1, Math.floor((Date.now() - startTs) / 1000));
+    const durationSec = mode === 'mock200' ? Math.min(MOCK_LIMIT_SEC, spentSec) : spentSec;
     let soundTotal = 0;
     let soundCorrect = 0;
     let shapeTotal = 0;
@@ -385,6 +436,7 @@ export function PracticeTab({
     setLastRecord(record);
     setSessionWrongQuestions(wrongList);
     setStage('summary');
+    clearPracticeSnapshot();
     onCompleteSession(record, wrongIds, reviewedCorrectIds);
   };
 
@@ -503,9 +555,50 @@ export function PracticeTab({
       if (difficulty !== 0 && q.difficulty !== difficulty) return false;
       return true;
     }).length;
+    const unfinished = loadResumable(ownerId, allQuestions);
 
     return (
       <div className="space-y-6">
+        {unfinished && (
+          <div
+            role="status"
+            className="paper-card p-5 border-2 border-[#c84b31]/50 bg-[#fdf0ec] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="min-w-0">
+              <h3 className="text-base font-extrabold text-[#c84b31]">
+                📌 {unfinished.title || (unfinished.mode === 'mock200' ? '200 題模擬考' : '上次的練習')}還沒做完
+              </h3>
+              <p className="text-sm text-slate-700 mt-1 leading-relaxed">
+                已經作答 {Object.keys(unfinished.answers).length}／{unfinished.questions.length} 題，
+                {unfinished.timeUp
+                  ? '10 分鐘已經到了，可以交卷看成績'
+                  : unfinished.mode === 'mock200'
+                    ? '考試時間還在計時，趕快回來繼續！'
+                    : '可以從剛剛的地方接著做'}
+              </p>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={resumeSession}
+                className="neo-press px-5 py-2.5 rounded-full bg-[#c84b31] text-white text-sm font-bold whitespace-nowrap cursor-pointer"
+              >
+                {unfinished.timeUp ? '交卷看成績' : '繼續作答'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearPracticeSnapshot();
+                  setDiscardCount((n) => n + 1);
+                }}
+                className="px-4 py-2.5 rounded-full bg-white border border-slate-300 text-slate-700 text-sm font-bold whitespace-nowrap cursor-pointer"
+              >
+                不做了
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* 六大訓練模式卡片 */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <button
@@ -609,7 +702,7 @@ export function PracticeTab({
               👯 破音字雙胞胎對決
             </h3>
             <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-              同字雙詞並列 PK（說服 vs 遊說、千載難逢 vs 載歌載舞），記憶效率翻倍！
+              同字雙詞並列 PK（說明 vs 說服、千載難逢 vs 載歌載舞），記憶效率翻倍！
             </p>
           </button>
 
@@ -1144,12 +1237,12 @@ export function PracticeTab({
       }
     >
       <div className="space-y-4 min-w-0">
-        {activeTaskTitle && (
+        {activeTask.title && (
           <div className="px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs font-extrabold text-amber-900 flex items-center justify-between">
-            <span>📌 老師指定任務：{activeTaskTitle}</span>
+            <span>📌 老師指定任務：{activeTask.title}</span>
             <button
               type="button"
-              onClick={() => setActiveTaskTitle('')}
+              onClick={() => setActiveTask((t) => ({ ...t, title: '' }))}
               className="text-amber-700 hover:underline cursor-pointer"
             >
               知道了

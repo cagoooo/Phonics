@@ -56,6 +56,7 @@ import { TeacherWarRoom } from './components/TeacherWarRoom';
 import { StudentAuthModal } from './components/StudentAuthModal';
 import { SiteFooter } from './components/SiteFooter';
 import { SwUpdateBanner } from './components/SwUpdateBanner';
+import { loadResumable } from './lib/practiceResume';
 
 type MainTab = 'dashboard' | 'practice' | 'wrong' | 'print' | 'resources' | 'bank';
 
@@ -69,6 +70,7 @@ export default function App() {
     type?: QuestionType | 'mixed';
     count?: number;
     title?: string;
+    taskKey?: string;
   } | null>(null);
   const [leaderboard, setLeaderboard] = useState<WeeklyEffortEntry[]>([]);
 
@@ -145,13 +147,19 @@ export default function App() {
   // 開頁檢查是否為班級連結／老師派任務連結、載入雲端校本題庫 & 排乾離線重送佇列
   useEffect(() => {
     const task = parseTaskFromSearch(window.location.search);
-    if (task) {
+    const taskKey = task ? [task.title, task.category, task.type, task.count].join('|') : '';
+    const unfinished = loadResumable(profile?.studentId ?? '', allQuestions);
+    if (unfinished && (!task || unfinished.taskKey === taskKey)) {
+      // 上次做到一半（例如不小心重新整理），直接帶到可以接著做的地方，同一個任務也不重新出題
+      setActiveTab('practice');
+    } else if (task) {
       setPracticePreset({
         mode: 'quick',
         category: task.category,
         type: task.type,
         count: task.count,
         title: task.title || '老師指定練習任務',
+        taskKey,
       });
       setActiveTab('practice');
     }
@@ -452,6 +460,7 @@ export default function App() {
               {activeTab === 'practice' && (
                 <PracticeTab
                   allQuestions={allQuestions}
+                  ownerId={profile?.studentId ?? ''}
                   wrongBook={wrongBook}
                   initialPreset={practicePreset}
                   onPresetConsumed={() => setPracticePreset(null)}
