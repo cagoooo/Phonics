@@ -13,7 +13,14 @@ import type {
   WrongWordEntry,
 } from './types';
 import { BUILTIN_QUESTIONS } from './data/questions';
-import { classIdOf, extractClassId, HOME_CLASS_ID, HOME_CLASS_NAME, seatLabel } from './lib/classLink';
+import {
+  classIdOf,
+  extractClassId,
+  HOME_CLASS_ID,
+  HOME_CLASS_NAME,
+  seatLabel,
+  withoutClassParam,
+} from './lib/classLink';
 import { parseTaskFromSearch } from './lib/taskLink';
 import { computeDashboardStats } from './lib/scoring';
 import { mergeWrongBooks, recordCorrectReview, recordWrongAttempt } from './lib/srs';
@@ -127,6 +134,8 @@ export default function App() {
   const joinClass = (info: ClassInfo) => {
     setActiveClass(info);
     saveActiveClass(info);
+    // 班級已經記住才從網址拿掉：太早拿掉，查詢途中重新整理就會遺失；不拿掉，離開班級後又會被加回去
+    window.history.replaceState(null, '', withoutClassParam(window.location.href));
     setPendingClassLink('');
     if (profile && classIdOf(profile) === info.classId) return;
     if (profile) logout();
@@ -147,13 +156,10 @@ export default function App() {
       setActiveTab('practice');
     }
 
-    const here = new URL(window.location.href);
-    if (here.searchParams.has('class')) {
-      const link = `?class=${here.searchParams.get('class')}`;
+    const classParam = new URLSearchParams(window.location.search).get('class');
+    if (classParam !== null) {
+      const link = `?class=${classParam}`;
       const linkClassId = extractClassId(link);
-      // 用過就從網址拿掉，避免離開班級後重新整理又被加回去
-      here.searchParams.delete('class');
-      window.history.replaceState(null, '', here);
       const failed = () => {
         setPendingClassLink(link);
         setAuthOpen(true);

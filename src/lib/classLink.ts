@@ -22,6 +22,13 @@ export function buildClassUrl(baseUrl: string, classId: string): string {
   return url.toString();
 }
 
+/** 拿掉網址上的班級代碼，其他參數（例如老師派的任務）保留 */
+export function withoutClassParam(href: string): string {
+  const url = new URL(href);
+  url.searchParams.delete('class');
+  return url.toString();
+}
+
 export function siteBaseUrl(): string {
   return `${window.location.origin}${window.location.pathname}`;
 }

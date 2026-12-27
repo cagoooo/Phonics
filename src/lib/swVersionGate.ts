@@ -35,3 +35,16 @@ export function isNewerSwVersion(candidateVer: string, currentVer: string): bool
   }
   return cand.hash !== curr.hash;
 }
+
+/**
+ * 判斷 Service Worker 接管頁面時要不要重新整理。
+ * 第一次造訪時頁面本來就是最新的，重新整理只會打斷正在載入的班級連結；之後的接管才是換版。
+ */
+export function createTakeoverGate(hasController: boolean): () => boolean {
+  let controlled = hasController;
+  return () => {
+    const isUpdate = controlled;
+    controlled = true;
+    return isUpdate;
+  };
+}

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, X, Sparkles } from 'lucide-react';
-import { isNewerSwVersion } from '../lib/swVersionGate';
+import { createTakeoverGate, isNewerSwVersion } from '../lib/swVersionGate';
 import { isQuizActive, subscribeQuizActive } from '../lib/quizActivity';
 
 const ACK_KEY = 'phonics_sw_ack_ver';
 const DISMISS_KEY = 'phonics_sw_dismiss_ver';
 const LAST_SEEN_KEY = 'phonics_last_seen_build';
 const PAGE_BUILD_VERSION = typeof __BUILD_VERSION__ !== 'undefined' ? __BUILD_VERSION__ : '1.0.0-localdev';
-const WHATS_NEW = '新增班級專屬連結：老師一鍵建立，學生點連結就能加入自己的班級';
+const WHATS_NEW = '修正第一次點班級連結或掃 QR Code 時，沒有跳出加入班級視窗的問題';
 
 function getWorkerVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {
@@ -107,8 +107,9 @@ export function SwUpdateBanner() {
       }
     };
 
+    const needsReload = createTakeoverGate(Boolean(navigator.serviceWorker.controller));
     const onControllerChange = () => {
-      if (refreshing) return;
+      if (!needsReload() || refreshing) return;
       refreshing = true;
       const url = new URL(window.location.href);
       url.searchParams.set('__sw_refresh', String(Date.now()));
