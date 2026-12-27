@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Cloud, CloudOff, RefreshCw } from 'lucide-react';
 import type {
   ClassInfo,
@@ -46,17 +46,27 @@ import {
   syncStudentData,
 } from './lib/gasClient';
 import { DashboardTab } from './components/DashboardTab';
-import { PracticeTab } from './components/PracticeTab';
-import { WrongBookTab } from './components/WrongBookTab';
-import { PrintCenterTab } from './components/PrintCenterTab';
 import { PrintableReport } from './components/PrintableReport';
-import { ResourcesTab } from './components/ResourcesTab';
-import { BankManagerTab } from './components/BankManagerTab';
-import { TeacherWarRoom } from './components/TeacherWarRoom';
 import { StudentAuthModal } from './components/StudentAuthModal';
 import { SiteFooter } from './components/SiteFooter';
 import { SwUpdateBanner } from './components/SwUpdateBanner';
 import { loadResumable } from './lib/practiceResume';
+import { lazyPage } from './lib/lazyPage';
+
+// 首頁用不到的分頁另外下載，第一次開啟才不用等全部程式
+const PracticeTab = lazyPage(() => import('./components/PracticeTab').then((m) => m.PracticeTab));
+const WrongBookTab = lazyPage(() => import('./components/WrongBookTab').then((m) => m.WrongBookTab));
+const PrintCenterTab = lazyPage(() => import('./components/PrintCenterTab').then((m) => m.PrintCenterTab));
+const ResourcesTab = lazyPage(() => import('./components/ResourcesTab').then((m) => m.ResourcesTab));
+const BankManagerTab = lazyPage(() => import('./components/BankManagerTab').then((m) => m.BankManagerTab));
+const TeacherWarRoom = lazyPage(() => import('./components/TeacherWarRoom').then((m) => m.TeacherWarRoom));
+const LAZY_PAGES = [PracticeTab, WrongBookTab, PrintCenterTab, ResourcesTab, BankManagerTab, TeacherWarRoom];
+
+const pageLoading = (
+  <p role="status" className="min-h-[60vh] py-24 text-center text-base font-bold text-[#1e3a5f]">
+    載入中，請稍等一下…
+  </p>
+);
 
 type MainTab = 'dashboard' | 'practice' | 'wrong' | 'print' | 'resources' | 'bank';
 
@@ -143,6 +153,14 @@ export default function App() {
     if (profile) logout();
     setAuthOpen(true);
   };
+
+  // 首頁出來後在背景依序載好其他分頁：切換不用等，網站更新後舊檔案被拿掉也不受影響
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      for (const page of LAZY_PAGES) await page.preload();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, []);
 
   // 開頁檢查是否為班級連結／老師派任務連結、載入雲端校本題庫 & 排乾離線重送佇列
   useEffect(() => {
@@ -336,13 +354,15 @@ export default function App() {
 
       <div className="screen-app-shell min-h-screen flex flex-col">
         {teacherRoom ? (
-          <TeacherWarRoom
-            allQuestions={allQuestions}
-            initialMode={teacherRoom}
-            onBackHome={() => setTeacherRoom(null)}
-            onTriggerPrint={handleTriggerPrint}
-            onCloudQuestionAdded={() => void handleSyncCloudBank()}
-          />
+          <Suspense fallback={pageLoading}>
+            <TeacherWarRoom
+              allQuestions={allQuestions}
+              initialMode={teacherRoom}
+              onBackHome={() => setTeacherRoom(null)}
+              onTriggerPrint={handleTriggerPrint}
+              onCloudQuestionAdded={() => void handleSyncCloudBank()}
+            />
+          </Suspense>
         ) : (
           <>
             {/* 頁首 */}
@@ -431,102 +451,104 @@ export default function App() {
 
             {/* 主內容 */}
             <main className="flex-1 site-container py-6 lg:py-8">
-              {activeTab === 'dashboard' && (
-                <DashboardTab
-                  stats={stats}
-                  leaderboard={leaderboard}
-                  wallClassName={wallClassName}
-                  onOpenTeacher={() => setTeacherRoom('create')}
-                  onStartQuick={(category) => {
-                    setPracticePreset({ mode: 'quick', category });
-                    setActiveTab('practice');
-                  }}
-                  onStartMock200={() => {
-                    setPracticePreset({ mode: 'mock200' });
-                    setActiveTab('practice');
-                  }}
-                  onStartWrongReview={() => {
-                    setPracticePreset({ mode: 'wrongReview' });
-                    setActiveTab('practice');
-                  }}
-                  onStartPolyphoneTwin={() => {
-                    setPracticePreset({ mode: 'polyphoneTwin' });
-                    setActiveTab('practice');
-                  }}
-                  onGoPrint={() => setActiveTab('print')}
-                />
-              )}
+              <Suspense fallback={pageLoading}>
+                {activeTab === 'dashboard' && (
+                  <DashboardTab
+                    stats={stats}
+                    leaderboard={leaderboard}
+                    wallClassName={wallClassName}
+                    onOpenTeacher={() => setTeacherRoom('create')}
+                    onStartQuick={(category) => {
+                      setPracticePreset({ mode: 'quick', category });
+                      setActiveTab('practice');
+                    }}
+                    onStartMock200={() => {
+                      setPracticePreset({ mode: 'mock200' });
+                      setActiveTab('practice');
+                    }}
+                    onStartWrongReview={() => {
+                      setPracticePreset({ mode: 'wrongReview' });
+                      setActiveTab('practice');
+                    }}
+                    onStartPolyphoneTwin={() => {
+                      setPracticePreset({ mode: 'polyphoneTwin' });
+                      setActiveTab('practice');
+                    }}
+                    onGoPrint={() => setActiveTab('print')}
+                  />
+                )}
 
-              {activeTab === 'practice' && (
-                <PracticeTab
-                  allQuestions={allQuestions}
-                  ownerId={profile?.studentId ?? ''}
-                  wrongBook={wrongBook}
-                  initialPreset={practicePreset}
-                  onPresetConsumed={() => setPracticePreset(null)}
-                  onCompleteSession={handleCompleteSession}
-                  onMarkWrongManual={handleMarkWrongManual}
-                />
-              )}
+                {activeTab === 'practice' && (
+                  <PracticeTab
+                    allQuestions={allQuestions}
+                    ownerId={profile?.studentId ?? ''}
+                    wrongBook={wrongBook}
+                    initialPreset={practicePreset}
+                    onPresetConsumed={() => setPracticePreset(null)}
+                    onCompleteSession={handleCompleteSession}
+                    onMarkWrongManual={handleMarkWrongManual}
+                  />
+                )}
 
-              {activeTab === 'wrong' && (
-                <WrongBookTab
-                  allQuestions={allQuestions}
-                  wrongBook={wrongBook}
-                  onStartWrongReview={() => {
-                    setPracticePreset({ mode: 'wrongReview' });
-                    setActiveTab('practice');
-                  }}
-                  onPrintWrongSheet={(qs) =>
-                    handleTriggerPrint({
-                      kind: 'wrongSheet',
-                      title: '個人專屬字音字形錯字加強訂正卷',
-                      subtitle: '針對個人待攻克錯字生成，請以正楷工整訂正 3 遍',
-                      questions: qs,
-                      showAnswers: true,
-                      studentLabel,
-                    })
-                  }
-                  onReopenWord={handleReopenWord}
-                />
-              )}
+                {activeTab === 'wrong' && (
+                  <WrongBookTab
+                    allQuestions={allQuestions}
+                    wrongBook={wrongBook}
+                    onStartWrongReview={() => {
+                      setPracticePreset({ mode: 'wrongReview' });
+                      setActiveTab('practice');
+                    }}
+                    onPrintWrongSheet={(qs) =>
+                      handleTriggerPrint({
+                        kind: 'wrongSheet',
+                        title: '個人專屬字音字形錯字加強訂正卷',
+                        subtitle: '針對個人待攻克錯字生成，請以正楷工整訂正 3 遍',
+                        questions: qs,
+                        showAnswers: true,
+                        studentLabel,
+                      })
+                    }
+                    onReopenWord={handleReopenWord}
+                  />
+                )}
 
-              {activeTab === 'print' && (
-                <PrintCenterTab
-                  allQuestions={allQuestions}
-                  wrongBook={wrongBook}
-                  studentLabel={studentLabel}
-                  onTriggerPrint={handleTriggerPrint}
-                />
-              )}
+                {activeTab === 'print' && (
+                  <PrintCenterTab
+                    allQuestions={allQuestions}
+                    wrongBook={wrongBook}
+                    studentLabel={studentLabel}
+                    onTriggerPrint={handleTriggerPrint}
+                  />
+                )}
 
-              {activeTab === 'resources' && <ResourcesTab />}
+                {activeTab === 'resources' && <ResourcesTab />}
 
-              {activeTab === 'bank' && (
-                <BankManagerTab
-                  builtinQuestions={BUILTIN_QUESTIONS}
-                  customQuestions={customQuestions}
-                  onAddCustomQuestion={(q) => {
-                    const next = [q, ...customQuestions];
-                    setCustomQuestions(next);
-                    saveCustomQuestions(next);
-                  }}
-                  onImportCustomQuestions={(qs) => {
-                    const map = new Map<string, Question>();
-                    customQuestions.forEach((q) => map.set(q.id, q));
-                    qs.forEach((q) => map.set(q.id, q));
-                    const next = Array.from(map.values());
-                    setCustomQuestions(next);
-                    saveCustomQuestions(next);
-                  }}
-                  onDeleteCustomQuestion={(id) => {
-                    const next = customQuestions.filter((q) => q.id !== id);
-                    setCustomQuestions(next);
-                    saveCustomQuestions(next);
-                  }}
-                  onSyncCloudBank={handleSyncCloudBank}
-                />
-              )}
+                {activeTab === 'bank' && (
+                  <BankManagerTab
+                    builtinQuestions={BUILTIN_QUESTIONS}
+                    customQuestions={customQuestions}
+                    onAddCustomQuestion={(q) => {
+                      const next = [q, ...customQuestions];
+                      setCustomQuestions(next);
+                      saveCustomQuestions(next);
+                    }}
+                    onImportCustomQuestions={(qs) => {
+                      const map = new Map<string, Question>();
+                      customQuestions.forEach((q) => map.set(q.id, q));
+                      qs.forEach((q) => map.set(q.id, q));
+                      const next = Array.from(map.values());
+                      setCustomQuestions(next);
+                      saveCustomQuestions(next);
+                    }}
+                    onDeleteCustomQuestion={(id) => {
+                      const next = customQuestions.filter((q) => q.id !== id);
+                      setCustomQuestions(next);
+                      saveCustomQuestions(next);
+                    }}
+                    onSyncCloudBank={handleSyncCloudBank}
+                  />
+                )}
+              </Suspense>
             </main>
 
             {/* 完整四區品牌頁尾 */}

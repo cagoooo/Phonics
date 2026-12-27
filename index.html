@@ -51,16 +51,60 @@
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
 
-    <!-- Noto Sans TC 繁體中文字型 -->
+    <!-- Noto Sans TC 繁體中文字型：media="print" 讓它在背景下載，載好才套用，不擋住第一個畫面 -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800;900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..900&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400..900&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- 程式下載完之前先顯示的頁首，樣式和 src/App.tsx 的頁首相同，React 啟動後會整塊換掉 -->
+    <div id="root">
+      <div class="screen-app-shell">
+        <header
+          class="text-white relative overflow-hidden"
+          style="background: linear-gradient(135deg, #15263d 0%, #1e3a5f 65%, #2b507e 100%)"
+        >
+          <div class="site-container pt-5 pb-6 lg:py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <img
+                src="./icon-192.png"
+                alt=""
+                width="64"
+                height="64"
+                class="w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-2xl shadow-lg border-2 border-white/25 bg-white shrink-0"
+              />
+              <div>
+                <h1 class="text-lg sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-snug">
+                  國小國語字音字形訓練平台
+                </h1>
+                <p class="text-xs sm:text-sm lg:text-base text-slate-200 mt-0.5">
+                  高年級語文競賽培訓道場｜審訂題庫・艾賓浩斯錯字本・正式 200 題模擬卷
+                </p>
+              </div>
+            </div>
+            <!-- 先留好登入按鈕的位置，載入完成時頁首才不會突然變高 -->
+            <div
+              class="flex items-center gap-2 self-start sm:self-center sm:shrink-0 px-4 py-2.5 lg:px-5 lg:py-3 rounded-full bg-white/15 border border-white/25 text-xs sm:text-sm lg:text-base font-bold"
+            >
+              <span class="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin"></span>
+              <span>正在載入中…</span>
+            </div>
+          </div>
+        </header>
+        <p role="status" class="py-24 text-center text-base font-bold text-[#1e3a5f]">載入中，請稍等一下…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { ExternalLink, Flame, Printer, Sparkles, CheckCircle2, RotateCcw, PenTool } from 'lucide-react';
 import type { Question, WrongWordEntry } from '../types';
-import { getMoeEvidenceText, getMoeStrokeUrl, getQuestionDictUrl } from '../data/questions';
+import { getMoeEvidenceText, getQuestionDictUrl } from '../data/moeReference';
+import { getMoeStrokeUrl } from '../data/questions';
 import { generateMnemonicTip } from '../lib/geminiClient';
 import { loadAiTipsCache, saveAiTip } from '../lib/storage';
 import { ReportQuestion } from './ReportQuestion';
