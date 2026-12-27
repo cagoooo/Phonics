@@ -7,7 +7,7 @@ const ACK_KEY = 'phonics_sw_ack_ver';
 const DISMISS_KEY = 'phonics_sw_dismiss_ver';
 const LAST_SEEN_KEY = 'phonics_last_seen_build';
 const PAGE_BUILD_VERSION = typeof __BUILD_VERSION__ !== 'undefined' ? __BUILD_VERSION__ : '1.0.0-localdev';
-const WHATS_NEW = '看到題目怪怪的，按解析旁邊的「回報題目錯誤」就能告訴我們，不用登入';
+const WHATS_NEW = '網站開得更快了，網路慢的時候也會先看到畫面';
 
 function getWorkerVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {

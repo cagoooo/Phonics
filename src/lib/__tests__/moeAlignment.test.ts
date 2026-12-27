@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOE_EVIDENCE } from '../../data/moeEvidence';
-import { BUILTIN_QUESTIONS, SHAPE_QUESTIONS, SOUND_QUESTIONS, getMoeEvidenceText, getQuestionDictUrl } from '../../data/questions';
+import { getMoeEvidenceText, getQuestionDictUrl } from '../../data/moeReference';
+import { BUILTIN_QUESTIONS, SHAPE_QUESTIONS, SOUND_QUESTIONS } from '../../data/questions';
 import { POLYPHONE_PAIRS } from '../../data/polyphonePairs';
 import { DEDUCTION_TRAPS } from '../../data/resources';
 
