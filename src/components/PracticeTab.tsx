@@ -23,10 +23,10 @@ import { PolyphoneTwinDrill } from './PolyphoneTwinDrill';
 import { ReportQuestion } from './ReportQuestion';
 import type { PracticeMode, PracticeRecord, Question, QuestionCategory, QuestionType, WrongWordEntry } from '../types';
 import { getMoeEvidenceText, getQuestionDictUrl } from '../data/moeReference';
-import { buildQuizSet, getMoeStrokeUrl } from '../data/questions';
+import { buildQuizSet, getMoeStrokeUrl, withShuffledChoices } from '../data/questions';
 import { calculateCompetitionScore, calculateSpeedQpm } from '../lib/scoring';
 import { gradeAnswers } from '../lib/grading';
-import { getDueWrongWords } from '../lib/srs';
+import { getDueWrongWords, getPracticeFocus } from '../lib/srs';
 import {
   ZHUYIN_FINALS,
   ZHUYIN_INITIALS,
@@ -163,7 +163,7 @@ export function PracticeTab({
       mode,
       title: activeTask.title,
       taskKey: activeTask.key,
-      items: questions.map((q) => [q.id, q.phrase]),
+      items: questions.map((q) => [q.id, q.phrase, q.choices]),
       currentId: questions[currentIdx].id,
       answers,
       flagged: [...flaggedIds],
@@ -309,11 +309,13 @@ export function PracticeTab({
       category: useCat,
       difficulty: useDiff,
       count: useCount,
+      // 模擬考比照正式比賽，維持完全隨機
+      focus: chosenMode === 'mock200' ? undefined : getPracticeFocus(wrongBook),
     });
     if (list.length === 0) return;
 
     setMode(chosenMode);
-    setQuestions(list);
+    setQuestions(list.map(withShuffledChoices));
     setCurrentIdx(0);
     setAnswers({});
     setFlaggedIds(new Set());
@@ -363,7 +365,7 @@ export function PracticeTab({
       return;
     }
     setMode('wrongReview');
-    setQuestions(list);
+    setQuestions(list.map(withShuffledChoices));
     setCurrentIdx(0);
     setAnswers({});
     setRevealed(false);
@@ -381,6 +383,7 @@ export function PracticeTab({
       category,
       difficulty,
       count: Math.min(30, allQuestions.length),
+      focus: getPracticeFocus(wrongBook),
     });
     if (list.length === 0) return;
     setQuestions(list);
@@ -600,7 +603,7 @@ export function PracticeTab({
               ⚡ 自由短測練習
             </h3>
             <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-              自選題數與考點分類，作答立刻看教育部審訂音與解析，答錯自動收進錯字本
+              自選題數與考點分類，作答立刻看教育部審訂音與解析，答錯自動收進錯字本，之後也會比較常抽到
             </p>
           </button>
 

@@ -8,8 +8,8 @@ export interface PracticeSnapshot {
   title: string;
   /** 老師任務連結的識別，重新整理同一個連結時才接著做，不重新出題 */
   taskKey: string;
-  /** [題目編號, 詞語]：題庫更新後同一個編號可能換成別的詞 */
-  items: Array<[id: string, phrase: string]>;
+  /** [題目編號, 詞語, 選項順序]：題庫更新後同一個編號可能換成別的詞；舊版留下的進度沒有選項順序 */
+  items: Array<[id: string, phrase: string, choices?: string[]]>;
   currentId: string;
   answers: Record<string, string>;
   flagged: string[];
@@ -57,9 +57,11 @@ export function loadResumable(owner: string, bank: Question[], now = Date.now())
     if (!s || s.owner !== owner || now - s.savedAt > KEEP_MS) return null;
 
     const byId = new Map(bank.map((q) => [q.id, q]));
-    const questions = s.items.flatMap(([id, phrase]) => {
+    const questions = s.items.flatMap(([id, phrase, choices]) => {
       const q = byId.get(id);
-      return q?.phrase === phrase ? [q] : [];
+      if (q?.phrase !== phrase) return [];
+      const sameChoices = choices?.length === q.choices.length && choices.every((c) => q.choices.includes(c));
+      return [sameChoices ? { ...q, choices } : q];
     });
     const answers = Object.fromEntries(questions.filter((q) => s.answers[q.id]).map((q) => [q.id, s.answers[q.id]]));
     if (Object.keys(answers).length === 0) return null;
