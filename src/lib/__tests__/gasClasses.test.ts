@@ -137,6 +137,25 @@ describe('老師與榮譽牆只看得到自己的班', () => {
     expect(wall.map((e: { nickname: string }) => e.nickname)).toEqual([nickname]);
   });
 
+  it('最近上線時間在學生登入或交卷時更新，老師重設通關碼不算', () => {
+    const row = gas.sheets['學生名冊'].rows.find((r) => String(r[3]) === '甲隊小飛俠們')!;
+    const teacher = { classId: a, teacherPinHash: teacherHash('teacherA') };
+    const lastActive = (): string => gas.post('teacherDashboard', teacher).data.students[0].lastActiveAt;
+    const old = '2026-01-01T00:00:00.000Z';
+
+    row[6] = old;
+    const reset = { ...teacher, classNo: '501', seatNo: '08', newPinHash: studentHash('5678') };
+    expect(gas.post('teacherResetStudentPin', reset).ok).toBe(true);
+    expect(lastActive()).toBe(old);
+
+    expect(auth(a, '501', '08', '5678').ok).toBe(true);
+    expect(Date.parse(lastActive())).toBeGreaterThan(Date.parse(old));
+
+    row[6] = old;
+    expect(sync(a, '501', '08', '5678', []).ok).toBe(true);
+    expect(Date.parse(lastActive())).toBeGreaterThan(Date.parse(old));
+  });
+
   it('密碼不能跨班使用', () => {
     const tryLogin = (classId: string, hash: string) =>
       gas.post('teacherDashboard', { classId, teacherPinHash: hash }).error;
