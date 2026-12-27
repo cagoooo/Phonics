@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildClassUrl, classIdOf, extractClassId, seatLabel } from '../classLink';
+import { buildClassUrl, classIdOf, extractClassId, seatLabel, withoutClassParam } from '../classLink';
 import { buildTaskShareUrl, parseTaskFromSearch } from '../taskLink';
 import { drainRetryQueue, studentAuth, syncStudentData } from '../gasClient';
 import { loadRetryQueue, ownerKey, saveGasUrl } from '../storage';
@@ -32,6 +32,14 @@ describe('班級連結', () => {
     const url = buildTaskShareUrl(BASE, { category: 'all', type: 'mixed', count: 20, classId: 'k7m2p9qx' });
     expect(extractClassId(url)).toBe('k7m2p9qx');
     expect(parseTaskFromSearch(new URL(url).search)?.count).toBe(20);
+  });
+
+  it('加入班級後只拿掉網址上的班級代碼，任務等其他參數保留', () => {
+    expect(withoutClassParam('https://x.test/Phonics/?task=1&class=k7m2p9qx&count=20#a')).toBe(
+      'https://x.test/Phonics/?task=1&count=20#a',
+    );
+    expect(withoutClassParam('https://x.test/Phonics/?class=smes')).toBe('https://x.test/Phonics/');
+    expect(withoutClassParam('https://x.test/Phonics/')).toBe('https://x.test/Phonics/');
   });
 
   it('畫面只顯示班級座號，不顯示代碼前綴', () => {

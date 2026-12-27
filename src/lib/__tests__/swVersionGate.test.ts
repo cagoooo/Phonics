@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isNewerSwVersion, parseSwVersion } from '../swVersionGate';
+import { createTakeoverGate, isNewerSwVersion, parseSwVersion } from '../swVersionGate';
 
 describe('swVersionGate', () => {
   it('parses semver + git sha + optional run number', () => {
@@ -32,5 +32,17 @@ describe('swVersionGate', () => {
 
   it('fails open when version string is missing or unparseable', () => {
     expect(isNewerSwVersion('custom-v2', '1.0.0-a1b2c3d4')).toBe(true);
+  });
+});
+
+describe('createTakeoverGate', () => {
+  it('第一次造訪：首次安裝接管不重新整理，之後出新版才重新整理', () => {
+    const needsReload = createTakeoverGate(false);
+    expect(needsReload()).toBe(false);
+    expect(needsReload()).toBe(true);
+  });
+
+  it('以前來過：新版接管就重新整理', () => {
+    expect(createTakeoverGate(true)()).toBe(true);
   });
 });
