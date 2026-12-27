@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ClassShareCard } from './ClassShareCard';
 import { CreateClassForm } from './CreateClassForm';
+import { ResetPinDialog } from './ResetPinDialog';
 import {
   buildClassUrl,
   extractClassId,
@@ -75,6 +76,7 @@ export function TeacherWarRoom({
   const [error, setError] = useState('');
   const [data, setData] = useState<TeacherDashboardData | null>(null);
   const [selectedStudent, setSelectedStudent] = useState<TeacherStudentSummary | null>(null);
+  const [resettingStudent, setResettingStudent] = useState<TeacherStudentSummary | null>(null);
 
   // AI 家長回報信
   const [letter, setLetter] = useState('');
@@ -457,14 +459,14 @@ export function TeacherWarRoom({
                     <tr key={st.studentId} className="hover:bg-[#fbf8f1]">
                       <td className="py-2.5 px-3 font-bold text-[#1e3a5f]">
                         {st.nickname}{' '}
-                        <span className="text-xs font-normal text-slate-500">({seatLabel(st)})</span>
+                        <span className="text-xs font-normal text-slate-500 whitespace-nowrap">({seatLabel(st)})</span>
                       </td>
                       <td className="py-2.5 px-3">{st.practiceCount} 次</td>
                       <td className="py-2.5 px-3 font-bold">{st.totalQuestions} 題</td>
                       <td className="py-2.5 px-3 font-bold text-[#1e3a5f]">{st.avgScore} 分</td>
                       <td className="py-2.5 px-3">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${
                             st.avgSpeedQpm >= 20
                               ? 'bg-[#eaf5ef] text-[#2d6a4f]'
                               : 'bg-amber-50 text-amber-800'
@@ -475,16 +477,25 @@ export function TeacherWarRoom({
                       </td>
                       <td className="py-2.5 px-3 font-bold text-[#c84b31]">{st.activeWrongCount} 字</td>
                       <td className="py-2.5 px-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedStudent(st);
-                            setLetter('');
-                          }}
-                          className="px-3 py-1 rounded-full bg-[#f3ede0] hover:bg-[#1e3a5f] hover:text-white text-xs font-bold text-[#1e3a5f] cursor-pointer"
-                        >
-                          查看診斷
-                        </button>
+                        <div className="flex gap-2 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedStudent(st);
+                              setLetter('');
+                            }}
+                            className="px-3 py-1 rounded-full bg-[#f3ede0] hover:bg-[#1e3a5f] hover:text-white text-xs font-bold text-[#1e3a5f] cursor-pointer"
+                          >
+                            查看診斷
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setResettingStudent(st)}
+                            className="px-3 py-1 rounded-full bg-white border border-[#d6c9b2] hover:border-[#c84b31] hover:text-[#c84b31] text-xs font-bold text-slate-600 cursor-pointer"
+                          >
+                            重設通關碼
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -763,6 +774,15 @@ export function TeacherWarRoom({
           )}
         </div>
       </div>
+
+      {resettingStudent && (
+        <ResetPinDialog
+          student={resettingStudent}
+          classId={classInfo.classId}
+          teacherPin={authedPin}
+          onClose={() => setResettingStudent(null)}
+        />
+      )}
     </div>
   );
 }
