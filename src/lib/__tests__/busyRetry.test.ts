@@ -7,6 +7,8 @@ type Reply = { ok: boolean; error?: string; data?: unknown } | 'html' | 'hang';
 
 let store: Record<string, string>;
 let sent: Array<{ action: string; payload: Record<string, unknown> }>;
+/** 每次送出的時間（假時鐘） */
+let sentAt: number[];
 /** 依序回應，用完後一直回最後一個 */
 let replies: Reply[];
 const BUSY: Reply = { ok: false, error: 'BUSY' };
@@ -17,6 +19,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   store = {};
   sent = [];
+  sentAt = [];
   replies = [OK];
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => store[k] ?? null,
@@ -25,6 +28,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('fetch', async (_url: string, init: { body: string; signal: AbortSignal }) => {
     sent.push(JSON.parse(init.body));
+    sentAt.push(Date.now());
     const reply = replies.length > 1 ? replies.shift()! : replies[0];
     if (reply === 'hang') {
       return new Promise((_, reject) =>
@@ -84,11 +88,10 @@ describe('忙線自動重試', () => {
     const waitFor = async (random: number) => {
       vi.spyOn(Math, 'random').mockReturnValue(random);
       replies = [BUSY, OK];
-      const start = Date.now();
-      let took = 0;
-      const p = login().then(() => (took = Date.now() - start));
-      await finish(p);
-      return took;
+      sentAt = [];
+      await finish(login());
+      // 只算兩次送出之間的等待；通關碼雜湊是真的在算，快慢不一，不能算進去
+      return sentAt[1] - sentAt[0];
     };
     const [fast, slow] = [await waitFor(0), await waitFor(0.99)];
     expect(fast).toBeGreaterThanOrEqual(1000);
