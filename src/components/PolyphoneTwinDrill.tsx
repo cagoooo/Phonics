@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, XCircle, Sparkles } from 'lucide-react';
+import { CheckCircle2, XCircle, Sparkles, RotateCcw } from 'lucide-react';
 import { ReportQuestion } from './ReportQuestion';
 import type { LevelScope } from '../types';
 import { POLYPHONE_PAIRS, type PolyphonePair } from '../data/polyphonePairs';
@@ -11,6 +11,11 @@ interface PolyphoneTwinDrillProps {
   levelScope?: LevelScope;
   onExit: () => void;
   onFinish?: (correctPairs: number, totalPairs: number, durationSec: number) => void;
+}
+
+function buildRound(levelScope: LevelScope): PolyphonePair[] {
+  const pool = filterByLevelScope(POLYPHONE_PAIRS, levelScope);
+  return shuffleArray(pool).slice(0, 12).map(withShuffledChoices);
 }
 
 function highlightChar(phrase: string, char: string) {
@@ -28,20 +33,30 @@ function highlightChar(phrase: string, char: string) {
 }
 
 export function PolyphoneTwinDrill({ levelScope = 'elementary', onExit, onFinish }: PolyphoneTwinDrillProps) {
-  const [pairs] = useState<PolyphonePair[]>(() => {
-    const pool = filterByLevelScope(POLYPHONE_PAIRS, levelScope);
-    return shuffleArray(pool).slice(0, 12).map(withShuffledChoices);
-  });
+  const [pairs, setPairs] = useState<PolyphonePair[]>(() => buildRound(levelScope));
   const levelLabel = getLevelMeta(levelScope).label;
   const [idx, setIdx] = useState(0);
   const [pickA, setPickA] = useState('');
   const [pickB, setPickB] = useState('');
   const [checked, setChecked] = useState(false);
   const [score, setScore] = useState(0);
+  const [wrongPairs, setWrongPairs] = useState<PolyphonePair[]>([]);
   const [done, setDone] = useState(false);
-  const [startTs] = useState(() => Date.now());
+  const [startTs, setStartTs] = useState(() => Date.now());
 
   const pair = pairs[idx];
+
+  const resetRound = (nextPairs: PolyphonePair[]) => {
+    setPairs(nextPairs.map(withShuffledChoices));
+    setIdx(0);
+    setPickA('');
+    setPickB('');
+    setChecked(false);
+    setScore(0);
+    setWrongPairs([]);
+    setDone(false);
+    setStartTs(Date.now());
+  };
 
   const handleCheck = () => {
     if (!pair || !pickA || !pickB || checked) return;
@@ -51,6 +66,7 @@ export function PolyphoneTwinDrill({ levelScope = 'elementary', onExit, onFinish
       setScore((s) => s + 1);
       playCorrectFx();
     } else {
+      setWrongPairs((prev) => (prev.some((p) => p.id === pair.id) ? prev : [...prev, pair]));
       playWrongFx();
     }
   };
@@ -69,24 +85,72 @@ export function PolyphoneTwinDrill({ levelScope = 'elementary', onExit, onFinish
   };
 
   if (done) {
-    const pct = Math.round((score / pairs.length) * 100);
+    const pct = Math.round((score / Math.max(1, pairs.length)) * 100);
     return (
-      <div className="paper-card p-7 max-w-3xl mx-auto text-center space-y-5">
-        <div className="text-5xl">{pct >= 85 ? '🏆' : '🌟'}</div>
-        <h2 className="text-2xl font-extrabold text-[#1e3a5f]">破音字雙胞胎對決完成！</h2>
-        <p className="text-sm text-slate-600">
-          本次共挑戰 <strong>{pairs.length} 組</strong>成對破音字，雙邊全對{' '}
-          <strong className="text-[#2d6a4f]">{score} 組（{pct}%）</strong>！
-        </p>
-        <div className="flex justify-center gap-3">
-          <button
-            type="button"
-            onClick={onExit}
-            className="neo-press px-6 py-2.5 rounded-full bg-[#1e3a5f] text-white text-sm font-bold cursor-pointer"
-          >
-            回到實戰道場
-          </button>
+      <div className="max-w-4xl mx-auto space-y-5">
+        <div className="paper-card p-7 text-center space-y-5">
+          <div className="text-5xl">{pct >= 85 ? '🏆' : '🌟'}</div>
+          <h2 className="text-2xl font-extrabold text-[#1e3a5f]">破音字雙胞胎對決完成！</h2>
+          <p className="text-sm text-slate-600">
+            本次共挑戰 <strong>{pairs.length} 組</strong>成對破音字，雙邊全對{' '}
+            <strong className="text-[#2d6a4f]">{score} 組（{pct}%）</strong>！
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            {wrongPairs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => resetRound(wrongPairs)}
+                className="neo-press px-6 py-2.5 rounded-full bg-[#c84b31] text-white text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" /> 立刻重練剛錯的 {wrongPairs.length} 組
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => resetRound(buildRound(levelScope))}
+              className="neo-press px-6 py-2.5 rounded-full bg-[#2d6a4f] text-white text-sm font-bold cursor-pointer"
+            >
+              🎲 再練一回新題目
+            </button>
+            <button
+              type="button"
+              onClick={onExit}
+              className="px-6 py-2.5 rounded-full border border-[#d6c9b2] bg-white text-[#1e3a5f] text-sm font-bold cursor-pointer"
+            >
+              回到實戰道場
+            </button>
+          </div>
         </div>
+
+        {wrongPairs.length > 0 && (
+          <div className="paper-card p-5 space-y-3">
+            <h3 className="font-extrabold text-[#c84b31] text-base">
+              📕 本次答錯的破音雙胞胎（共 {wrongPairs.length} 組）
+            </h3>
+            <div className="space-y-2.5">
+              {wrongPairs.map((wp) => (
+                <div
+                  key={wp.id}
+                  className="p-3.5 rounded-2xl bg-[#fdfaf5] border border-[#e5dcc9] space-y-1.5"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#fdf0ec] text-[#c84b31] text-xs font-extrabold font-kai">
+                      {wp.char}
+                    </span>
+                    <span className="font-kai text-base font-bold text-[#1e3a5f]">
+                      {wp.a.phrase}（{wp.a.answer}）
+                    </span>
+                    <span className="text-xs text-slate-400">vs</span>
+                    <span className="font-kai text-base font-bold text-[#1e3a5f]">
+                      {wp.b.phrase}（{wp.b.answer}）
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-700 m-0">💡 {wp.memoryTip}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }

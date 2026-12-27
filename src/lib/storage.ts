@@ -16,6 +16,7 @@ const KEYS = {
   teacherClass: 'phonics_teacher_class_v1',
   dataOwner: 'phonics_data_owner_v1',
   levelScope: 'phonics_level_scope_v1',
+  printHeaderOrg: 'phonics_print_header_org_v1',
 } as const;
 
 // 預設 GAS /exec 網址（部署完成後自動填入）
@@ -196,4 +197,24 @@ export function loadLevelScope(): LevelScope {
 
 export function saveLevelScope(scope: LevelScope): void {
   safeWrite(KEYS.levelScope, scope);
+}
+
+export function loadPrintHeaderOrg(): string {
+  try {
+    return localStorage.getItem(KEYS.printHeaderOrg) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function savePrintHeaderOrg(org: string): void {
+  try {
+    if (org.trim()) {
+      localStorage.setItem(KEYS.printHeaderOrg, org.trim());
+    } else {
+      localStorage.removeItem(KEYS.printHeaderOrg);
+    }
+  } catch {
+    // ignore
+  }
 }

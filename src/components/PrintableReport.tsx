@@ -39,7 +39,9 @@ export function PrintableReport({ job }: PrintableReportProps) {
       <div className="print-header">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <h1 style={{ fontSize: '15pt', fontWeight: 800, margin: 0 }}>{job.title}</h1>
-          <span style={{ fontSize: '9.5pt' }}>桃園市龍潭區石門國民小學 語文競賽培訓</span>
+          <span style={{ fontSize: '9.5pt' }}>
+            {job.headerOrg?.trim() || '桃園市龍潭區石門國民小學 語文競賽培訓'}
+          </span>
         </div>
         {job.subtitle && (
           <div style={{ fontSize: '9.5pt', marginTop: '4px', color: '#334155' }}>{job.subtitle}</div>

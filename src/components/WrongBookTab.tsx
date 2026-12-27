@@ -11,12 +11,22 @@ import { HandwritingPad } from './HandwritingPad';
 interface WrongBookTabProps {
   allQuestions: Question[];
   wrongBook: WrongWordEntry[];
-  onStartWrongReview: () => void;
-  onPrintWrongSheet: (questions: Question[]) => void;
+  onStartWrongReview: (questionIds?: string[], label?: string) => void;
+  onPrintWrongSheet: (questions: Question[], filterLabel?: string) => void;
   onReopenWord: (questionId: string) => void;
 }
 
-type FilterMode = 'active' | 'due' | 'sound' | 'shape' | 'junior' | 'mastered';
+type FilterMode = 'active' | 'due' | 'sound' | 'shape' | 'elementary' | 'junior' | 'mastered';
+
+const FILTER_LABELS: Record<FilterMode, string> = {
+  active: '全部待攻克',
+  due: '今日到期',
+  sound: '待攻克・字音',
+  shape: '待攻克・字形',
+  elementary: '國小組',
+  junior: '國中組',
+  mastered: '全部待攻克',
+};
 
 export function WrongBookTab({
   allQuestions,
@@ -48,6 +58,7 @@ export function WrongBookTab({
           return entry.status === 'active' && new Date(entry.nextReviewAt).getTime() <= nowMs;
         if (filter === 'sound') return entry.status === 'active' && q.type === 'sound';
         if (filter === 'shape') return entry.status === 'active' && q.type === 'shape';
+        if (filter === 'elementary') return entry.status === 'active' && (q.level ?? 'elementary') === 'elementary';
         if (filter === 'junior') return entry.status === 'active' && q.level === 'junior';
         return entry.status === 'mastered';
       })
@@ -63,6 +74,13 @@ export function WrongBookTab({
         .filter((q): q is Question => Boolean(q)),
     [wrongBook, qMap],
   );
+
+  const isFilteredActive = filter !== 'active' && filter !== 'mastered';
+  const targetQuestions = useMemo(
+    () => (filter === 'mastered' ? activeQuestions : rows.map((r) => r.q)),
+    [filter, activeQuestions, rows],
+  );
+  const targetFilterLabel = isFilteredActive ? FILTER_LABELS[filter] : undefined;
 
   const handleGenerateTip = async (q: Question) => {
     setAiErr('');
@@ -90,19 +108,30 @@ export function WrongBookTab({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={activeQuestions.length === 0}
-            onClick={onStartWrongReview}
+            disabled={targetQuestions.length === 0}
+            onClick={() =>
+              onStartWrongReview(
+                isFilteredActive ? targetQuestions.map((q) => q.id) : undefined,
+                targetFilterLabel ? `錯題消滅戰：${targetFilterLabel}` : undefined,
+              )
+            }
             className="neo-press px-4 py-2.5 rounded-full bg-[#c84b31] text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
           >
-            <Flame className="w-4 h-4" /> 開始錯題消滅戰（{activeQuestions.length}）
+            <Flame className="w-4 h-4" />
+            {targetFilterLabel
+              ? `消滅「${targetFilterLabel}」（${targetQuestions.length}）`
+              : `開始錯題消滅戰（${targetQuestions.length}）`}
           </button>
           <button
             type="button"
-            disabled={activeQuestions.length === 0}
-            onClick={() => onPrintWrongSheet(activeQuestions)}
+            disabled={targetQuestions.length === 0}
+            onClick={() => onPrintWrongSheet(targetQuestions, targetFilterLabel)}
             className="neo-press px-4 py-2.5 rounded-full bg-[#1e3a5f] text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
           >
-            <Printer className="w-4 h-4" /> 印出個人錯字加強卷
+            <Printer className="w-4 h-4" />
+            {targetFilterLabel
+              ? `印出「${targetFilterLabel}」加強卷（${targetQuestions.length}）`
+              : '印出個人錯字加強卷'}
           </button>
         </div>
       </div>
@@ -115,10 +144,14 @@ export function WrongBookTab({
             k: 'due',
             label: `今日到期 (${wrongBook.filter((w) => w.status === 'active' && new Date(w.nextReviewAt).getTime() <= nowMs).length})`,
           },
-          { k: 'sound', label: '待攻克・字音' },
-          { k: 'shape', label: '待攻克・字形' },
+          { k: 'sound', label: `待攻克・字音 (${activeQuestions.filter((q) => q.type === 'sound').length})` },
+          { k: 'shape', label: `待攻克・字形 (${activeQuestions.filter((q) => q.type === 'shape').length})` },
           ...(activeQuestions.some((q) => q.level === 'junior')
             ? [
+                {
+                  k: 'elementary',
+                  label: `🏫 國小組 (${activeQuestions.filter((q) => (q.level ?? 'elementary') === 'elementary').length})`,
+                },
                 {
                   k: 'junior',
                   label: `🎓 國中組 (${activeQuestions.filter((q) => q.level === 'junior').length})`,

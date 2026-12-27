@@ -3,6 +3,7 @@ import { MOE_EVIDENCE } from '../../data/moeEvidence';
 import { getMoeEvidenceText, getQuestionDictUrl } from '../../data/moeReference';
 import { BUILTIN_QUESTIONS, SHAPE_QUESTIONS, SOUND_QUESTIONS } from '../../data/questions';
 import { POLYPHONE_PAIRS } from '../../data/polyphonePairs';
+import { SHAPE_TWIN_PAIRS } from '../../data/shapeTwinPairs';
 import { DEDUCTION_TRAPS } from '../../data/resources';
 
 /**
@@ -150,6 +151,10 @@ describe('題庫與教育部辭典對齊', () => {
         [`${p.id}a`, p.a.phrase, p.char, p.a.answer],
         [`${p.id}b`, p.b.phrase, p.char, p.b.answer],
       ]),
+      ...SHAPE_TWIN_PAIRS.flatMap((p): Array<[string, string, string, string]> => [
+        [`${p.id}a`, fillBlank(p.a.phrase, p.a.answer), p.a.answer, p.a.zhuyin],
+        [`${p.id}b`, fillBlank(p.b.phrase, p.b.answer), p.b.answer, p.b.zhuyin],
+      ]),
     ];
     const wrong: string[] = [];
     for (const [id, phrase, char, reading] of items) {
@@ -248,6 +253,10 @@ describe('題庫與教育部辭典對齊', () => {
     const phrases = [
       ...BUILTIN_QUESTIONS.map((q) => [q.id, q.type === 'shape' ? fillBlank(q.phrase, q.answer) : q.phrase]),
       ...POLYPHONE_PAIRS.flatMap((p) => [[p.id, p.a.phrase], [p.id, p.b.phrase]]),
+      ...SHAPE_TWIN_PAIRS.flatMap((p) => [
+        [`${p.id}a`, fillBlank(p.a.phrase, p.a.answer)],
+        [`${p.id}b`, fillBlank(p.b.phrase, p.b.answer)],
+      ]),
     ];
     const hits = phrases.filter(([, phrase]) => DISPUTED_WORDS.some((word) => phrase.includes(word)));
     // 「證據確鑿」考的是「證」，讀音沒有爭議

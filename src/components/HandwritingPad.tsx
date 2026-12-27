@@ -7,6 +7,8 @@ interface HandwritingPadProps {
   strokeTip?: string;
   size?: number;
   defaultShowOverlay?: boolean;
+  /** 盲寫未揭曉前隱藏「疊加紅字」開關，避免提前破題 */
+  hideOverlayToggle?: boolean;
 }
 
 interface Stroke {
@@ -20,6 +22,7 @@ export function HandwritingPad({
   strokeTip,
   size = 240,
   defaultShowOverlay = false,
+  hideOverlayToggle = false,
 }: HandwritingPadProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<Stroke[]>([]);
@@ -28,7 +31,7 @@ export function HandwritingPad({
   const [showOverlay, setShowOverlay] = useState(defaultShowOverlay);
   const [penSize, setPenSize] = useState<number>(6);
 
-  // Reset canvas whenever target character changes
+  // 換新字才清空畫布，避免揭曉紅字比對時把學生剛寫的筆畫擦掉
   useEffect(() => {
     strokesRef.current = [];
     activeStrokeRef.current = null;
@@ -36,7 +39,12 @@ export function HandwritingPad({
     setShowOverlay(defaultShowOverlay);
     redraw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetChar, defaultShowOverlay]);
+  }, [targetChar]);
+
+  // 外部切換紅字疊圖開關（例如盲寫揭曉正解）時保留學生已寫的筆畫
+  useEffect(() => {
+    setShowOverlay(defaultShowOverlay);
+  }, [defaultShowOverlay]);
 
   const redraw = () => {
     const canvas = canvasRef.current;
@@ -181,18 +189,20 @@ export function HandwritingPad({
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <button
-          type="button"
-          onClick={() => setShowOverlay((v) => !v)}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer border transition ${
-            showOverlay
-              ? 'bg-[#c84b31] text-white border-[#c84b31]'
-              : 'bg-white text-[#c84b31] border-[#c84b31] hover:bg-[#fdf0ec]'
-          }`}
-        >
-          {showOverlay ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-          {showOverlay ? '隱藏紅字對照' : '疊加紅字標準字比對'}
-        </button>
+        {!hideOverlayToggle && (
+          <button
+            type="button"
+            onClick={() => setShowOverlay((v) => !v)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer border transition ${
+              showOverlay
+                ? 'bg-[#c84b31] text-white border-[#c84b31]'
+                : 'bg-white text-[#c84b31] border-[#c84b31] hover:bg-[#fdf0ec]'
+            }`}
+          >
+            {showOverlay ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {showOverlay ? '隱藏紅字對照' : '疊加紅字標準字比對'}
+          </button>
+        )}
 
         <button
           type="button"

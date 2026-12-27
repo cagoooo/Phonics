@@ -59,16 +59,24 @@ async function callGemini(prompt: string): Promise<string> {
   return text;
 }
 
-export async function generateMnemonicTip(q: Question): Promise<string> {
-  const prompt = `你是台灣國小高年級國語字音字形比賽金牌指導老師，請用繁體中文、親切口吻（句子不要用句號「。」）為以下題目寫一段 80 字以內的「秒懂記憶口訣」，嚴格遵守教育部《一字多音審訂表》與標準字體：
+export function buildMnemonicPrompt(q: Question): string {
+  const isJunior = q.level === 'junior';
+  const roleLine = isJunior
+    ? '你是台灣國中語文競賽國語字音字形金牌指導老師，請用繁體中文、親切俐落口吻（句子不要用句號「。」）為以下國中組題目寫一段 90 字以內的「秒懂記憶口訣」，嚴格遵守教育部《一字多音審訂表》與標準字體，必要時可點出部首義或古文典故：'
+    : '你是台灣國小高年級國語字音字形比賽金牌指導老師，請用繁體中文、親切口吻（句子不要用句號「。」）為以下題目寫一段 80 字以內的「秒懂記憶口訣」，嚴格遵守教育部《一字多音審訂表》與標準字體：';
+
+  return `${roleLine}
 題型：${q.type === 'sound' ? '字音' : '字形'}
 詞語：${q.phrase}
 考點：${q.targetChar}
 正解：${q.answer}
 解析：${q.explanation}
 ${q.strokeTip ? `筆畫提醒：${q.strokeTip}` : ''}
-請給出：1. 一句超好背的順口溜或拆字聯想 2. 一個避免跟常見錯字/誤讀搞混的小提醒`;
-  return callGemini(prompt);
+請給出：1. 一句超好背的順口溜或部首拆字聯想 2. 一個避免跟常見錯字/誤讀搞混的小提醒`;
+}
+
+export async function generateMnemonicTip(q: Question): Promise<string> {
+  return callGemini(buildMnemonicPrompt(q));
 }
 
 export async function generateParentLetter(

@@ -17,9 +17,13 @@ import {
   Zap,
   Flag,
   Split,
+  Eye,
+  EyeOff,
+  Columns2,
 } from 'lucide-react';
 import { HandwritingPad } from './HandwritingPad';
 import { PolyphoneTwinDrill } from './PolyphoneTwinDrill';
+import { ShapeTwinDrill } from './ShapeTwinDrill';
 import { ReportQuestion } from './ReportQuestion';
 import type {
   LevelScope,
@@ -33,6 +37,7 @@ import type {
 import { getMoeEvidenceText, getQuestionDictUrl } from '../data/moeReference';
 import { buildQuizSet, getMoeStrokeUrl, withShuffledChoices } from '../data/questions';
 import { POLYPHONE_PAIRS } from '../data/polyphonePairs';
+import { SHAPE_TWIN_PAIRS } from '../data/shapeTwinPairs';
 import { filterByLevelScope, getLevelMeta } from '../lib/level';
 import { calculateCompetitionScore, calculateSpeedQpm } from '../lib/scoring';
 import { gradeAnswers } from '../lib/grading';
@@ -66,8 +71,11 @@ interface PracticeTabProps {
     title?: string;
     taskKey?: string;
     level?: LevelScope;
+    wrongQuestionIds?: string[];
+    wrongLabel?: string;
   } | null;
   onPresetConsumed: () => void;
+  onBusyChange?: (busy: boolean) => void;
   onCompleteSession: (
     record: PracticeRecord,
     wrongIds: string[],
@@ -76,7 +84,7 @@ interface PracticeTabProps {
   onMarkWrongManual: (questionId: string) => void;
 }
 
-type Stage = 'setup' | 'running' | 'paperTimer' | 'flashcard' | 'polyphoneTwin' | 'summary';
+type Stage = 'setup' | 'running' | 'paperTimer' | 'flashcard' | 'polyphoneTwin' | 'shapeTwin' | 'summary';
 
 function renderHighlightedPhrase(q: Question) {
   if (q.type === 'shape') {
@@ -109,12 +117,17 @@ export function PracticeTab({
   wrongBook,
   initialPreset,
   onPresetConsumed,
+  onBusyChange,
   onCompleteSession,
   onMarkWrongManual,
 }: PracticeTabProps) {
   const levelMeta = getLevelMeta(levelScope);
   const polyphoneCount = useMemo(
     () => filterByLevelScope(POLYPHONE_PAIRS, levelScope).length,
+    [levelScope],
+  );
+  const shapeTwinCount = useMemo(
+    () => filterByLevelScope(SHAPE_TWIN_PAIRS, levelScope).length,
     [levelScope],
   );
   const [stage, setStage] = useState<Stage>('setup');
@@ -131,6 +144,8 @@ export function PracticeTab({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [flaggedIds, setFlaggedIds] = useState<Set<string>>(() => new Set());
   const [showWritePad, setShowWritePad] = useState(false);
+  const [blindWrite, setBlindWrite] = useState(false);
+  const [blindRevealed, setBlindRevealed] = useState(false);
   const [activeTask, setActiveTask] = useState({ title: '', key: '' });
   const [revealed, setRevealed] = useState(false);
   const [startTs, setStartTs] = useState(0);
@@ -168,13 +183,21 @@ export function PracticeTab({
     [wrongBook],
   );
 
-  // 通知 SwUpdateBanner 學生是否在測驗中
+  // 通知 SwUpdateBanner 與頂部組別切換列：學生是否在測驗中
   useEffect(() => {
     const busy =
-      stage === 'running' || stage === 'polyphoneTwin' || (stage === 'paperTimer' && paperRunning);
+      stage === 'running' ||
+      stage === 'polyphoneTwin' ||
+      stage === 'shapeTwin' ||
+      stage === 'flashcard' ||
+      (stage === 'paperTimer' && paperRunning);
     setQuizActive(busy);
-    return () => setQuizActive(false);
-  }, [stage, paperRunning]);
+    onBusyChange?.(busy);
+    return () => {
+      setQuizActive(false);
+      onBusyChange?.(false);
+    };
+  }, [stage, paperRunning, onBusyChange]);
 
   // 作答途中隨時留一份進度，不小心離開時可以接著做
   useEffect(() => {
@@ -199,9 +222,11 @@ export function PracticeTab({
     if (initialPreset.mode === 'mock200') {
       startSession('mock200', { type: 'mixed', category: 'all', difficulty: 0, count: 200 });
     } else if (initialPreset.mode === 'wrongReview') {
-      startWrongReviewSession();
+      startWrongReviewSession(initialPreset.wrongQuestionIds, initialPreset.wrongLabel);
     } else if (initialPreset.mode === 'polyphoneTwin') {
       setStage('polyphoneTwin');
+    } else if (initialPreset.mode === 'shapeTwin') {
+      setStage('shapeTwin');
     } else if (initialPreset.category || initialPreset.count || initialPreset.type) {
       const cat = initialPreset.category || 'all';
       setCategory(cat);
@@ -213,12 +238,14 @@ export function PracticeTab({
         level: initialPreset.level,
       });
     }
-    setActiveTask({ title: initialPreset.title || '', key: initialPreset.taskKey || '' });
+    if (initialPreset.title || initialPreset.taskKey) {
+      setActiveTask({ title: initialPreset.title || '', key: initialPreset.taskKey || '' });
+    }
     onPresetConsumed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPreset]);
 
-  // 鍵盤快捷鍵（作答中支援 1/2/3/4 選答、Enter 下一題、左右方向鍵切題、F 標記待檢查）
+  // 鍵盤快捷鍵（作答中支援 1/2/3/4 選答、Enter 下一題、盲寫 Enter 揭曉、左右方向鍵切題、F 標記待檢查）
   useEffect(() => {
     if (stage !== 'running') return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -226,6 +253,20 @@ export function PracticeTab({
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const curQ = questions[currentIdx];
       if (!curQ) return;
+
+      if (blindWrite && curQ.type === 'shape' && !revealed) {
+        if (!blindRevealed && e.key === 'Enter') {
+          e.preventDefault();
+          setBlindRevealed(true);
+        } else if (blindRevealed && e.key === '1') {
+          e.preventDefault();
+          handleBlindSelfGrade(true);
+        } else if (blindRevealed && e.key === '2') {
+          e.preventDefault();
+          handleBlindSelfGrade(false);
+        }
+        return;
+      }
 
       if (mode !== 'zhuyinBuild' && !revealed && ['1', '2', '3', '4'].includes(e.key)) {
         const choice = curQ.choices[Number(e.key) - 1];
@@ -256,7 +297,7 @@ export function PracticeTab({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, mode, questions, currentIdx, revealed, answers]);
+  }, [stage, mode, questions, currentIdx, revealed, answers, blindWrite, blindRevealed]);
 
   // 計時器（使用真實時間戳防切頁漂移）
   useEffect(() => {
@@ -344,6 +385,8 @@ export function PracticeTab({
     setAnswers({});
     setFlaggedIds(new Set());
     setShowWritePad(chosenMode === 'strokeDrill');
+    setBlindWrite(chosenMode === 'strokeDrill');
+    setBlindRevealed(false);
     setRevealed(false);
     resetZhuyinBuilder();
     warned2Min.current = false;
@@ -366,6 +409,8 @@ export function PracticeTab({
     setAnswers(r.answers);
     setFlaggedIds(new Set(r.flagged));
     setShowWritePad(r.mode === 'strokeDrill');
+    setBlindWrite(r.mode === 'strokeDrill');
+    setBlindRevealed(false);
     // 一般練習停在已作答的題目時，把解析也接回來
     setRevealed(r.mode !== 'mock200' && Boolean(r.answers[r.questions[r.currentIdx].id]));
     resetZhuyinBuilder();
@@ -378,12 +423,21 @@ export function PracticeTab({
     setStage('running');
   };
 
-  const startWrongReviewSession = () => {
-    const targetIds = (dueWrongs.length > 0 ? dueWrongs : wrongBook.filter((w) => w.status === 'active'))
-      .slice(0, 30)
-      .map((w) => w.questionId);
+  const startWrongReviewSession = (customIds?: string[], label?: string) => {
+    const targetIds =
+      customIds && customIds.length > 0
+        ? customIds.slice(0, 30)
+        : (dueWrongs.length > 0 ? dueWrongs : wrongBook.filter((w) => w.status === 'active'))
+            .slice(0, 30)
+            .map((w) => w.questionId);
     const idSet = new Set(targetIds);
-    const list = allQuestions.filter((q) => idSet.has(q.id));
+    const orderedMap = new Map<string, Question>();
+    allQuestions.forEach((q) => {
+      if (idSet.has(q.id)) orderedMap.set(q.id, q);
+    });
+    const list = targetIds
+      .map((id) => orderedMap.get(id))
+      .filter((q): q is Question => Boolean(q));
     if (list.length === 0) {
       startSession('quick', { type: 'mixed', category: 'all', difficulty: 0, count: 15 });
       return;
@@ -392,12 +446,15 @@ export function PracticeTab({
     setQuestions(list.map(withShuffledChoices));
     setCurrentIdx(0);
     setAnswers({});
+    setShowWritePad(false);
+    setBlindWrite(false);
+    setBlindRevealed(false);
     setRevealed(false);
     resetZhuyinBuilder();
     setStartTs(Date.now());
     setElapsedSec(0);
     setTimeLeftSec(null);
-    setActiveTask({ title: '', key: '' });
+    setActiveTask({ title: label || '', key: '' });
     setStage('running');
   };
 
@@ -498,10 +555,30 @@ export function PracticeTab({
     }
   };
 
+  const handleBlindSelfGrade = (passed: boolean) => {
+    const q = questions[currentIdx];
+    if (!q) return;
+    const recorded = passed ? q.answer : '（手寫自評待加強）';
+    const nextAnswers = { ...answers, [q.id]: recorded };
+    setAnswers(nextAnswers);
+    if (passed) playCorrectFx();
+    else playWrongFx();
+
+    if (currentIdx + 1 < questions.length) {
+      setCurrentIdx(currentIdx + 1);
+      setRevealed(false);
+      setBlindRevealed(false);
+      resetZhuyinBuilder();
+    } else {
+      finishRunningSession(nextAnswers);
+    }
+  };
+
   const handleNextQuestion = () => {
     if (currentIdx + 1 < questions.length) {
       setCurrentIdx(currentIdx + 1);
       setRevealed(false);
+      setBlindRevealed(false);
       resetZhuyinBuilder();
     } else {
       finishRunningSession();
@@ -667,21 +744,21 @@ export function PracticeTab({
           <button
             type="button"
             onClick={() => startSession('strokeDrill', { type: 'shape', category: 'all', difficulty: 0, count: 20 })}
-            className="paper-card p-5 text-left hover:border-[#1e3a5f] hover:shadow-md transition cursor-pointer group"
+            className="paper-card p-5 text-left border-2 border-amber-300/60 hover:border-[#c84b31] hover:shadow-md transition cursor-pointer group"
           >
             <div className="flex items-center justify-between">
               <span className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
                 <PenTool className="w-5 h-5" />
               </span>
-              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800">
-                含九宮格手寫
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                預設盲寫自評
               </span>
             </div>
             <h3 className="text-base font-extrabold text-[#1e3a5f] mt-3 group-hover:text-[#c84b31]">
-              ✍️ 字形魔鬼筆畫＋手寫畫布
+              ✍️ 字形魔鬼筆畫・九宮格盲寫
             </h3>
             <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-              專攻形近字與成語易錯字，內建九宮格手寫畫布＋紅字標準標楷體疊圖比對！
+              先隱藏四選一！只看注音在九宮格手寫，寫完疊紅字標準標楷體比對自評，最貼近無選項真實考場
             </p>
           </button>
 
@@ -702,13 +779,34 @@ export function PracticeTab({
               👯 破音字雙胞胎對決
             </h3>
             <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-              同字雙詞並列 PK（說明 vs 說服、千載難逢 vs 載歌載舞），記憶效率翻倍！
+              同字雙詞並列 PK（說明 vs 說服、千載難逢 vs 載歌載舞），結束還能重練剛錯的組別！
             </p>
           </button>
 
           <button
             type="button"
-            onClick={startWrongReviewSession}
+            onClick={() => setStage('shapeTwin')}
+            className="paper-card p-5 text-left border-2 border-[#c84b31]/25 hover:border-[#c84b31] hover:shadow-md transition cursor-pointer group"
+          >
+            <div className="flex items-center justify-between">
+              <span className="w-10 h-10 rounded-xl bg-[#fdf0ec] text-[#c84b31] flex items-center justify-center">
+                <Columns2 className="w-5 h-5" />
+              </span>
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#fdf0ec] text-[#c84b31]">
+                NEW · {shapeTwinCount} 組{levelMeta.shortLabel}
+              </span>
+            </div>
+            <h3 className="text-base font-extrabold text-[#1e3a5f] mt-3 group-hover:text-[#c84b31]">
+              🧩 形近字雙胞胎對決
+            </h3>
+            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+              魔鬼形近字成對 PK（寒暄 vs 喧賓奪主、脈搏 vs 赤膊），附部首拆字口訣與即時九宮格練寫！
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => startWrongReviewSession()}
             className="paper-card p-5 text-left hover:border-[#c84b31] hover:shadow-md transition cursor-pointer group"
           >
             <div className="flex items-center justify-between">
@@ -1025,6 +1123,35 @@ export function PracticeTab({
     );
   }
 
+  // ==================== STAGE: SHAPE TWIN DRILL ====================
+  if (stage === 'shapeTwin') {
+    return (
+      <ShapeTwinDrill
+        key={levelScope}
+        levelScope={levelScope}
+        onExit={() => setStage('setup')}
+        onFinish={(correctPairs, totalPairs, durationSec) => {
+          const score = calculateCompetitionScore(0, 0, correctPairs * 2, totalPairs * 2);
+          const speedQpm = calculateSpeedQpm(totalPairs * 2, durationSec);
+          const rec: PracticeRecord = {
+            recordId: `shapetwin-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            mode: 'shapeTwin',
+            soundCorrect: 0,
+            soundTotal: 0,
+            shapeCorrect: correctPairs * 2,
+            shapeTotal: totalPairs * 2,
+            score,
+            durationSec,
+            speedQpm,
+            wrongIds: [],
+          };
+          onCompleteSession(rec, [], []);
+        }}
+      />
+    );
+  }
+
   // ==================== STAGE: FLASHCARD ====================
   if (stage === 'flashcard') {
     const q = questions[currentIdx];
@@ -1200,7 +1327,7 @@ export function PracticeTab({
             {sessionWrongQuestions.length > 0 && (
               <button
                 type="button"
-                onClick={startWrongReviewSession}
+                onClick={() => startWrongReviewSession()}
                 className="px-5 py-2.5 rounded-full bg-[#c84b31] text-white text-sm font-bold cursor-pointer"
               >
                 🔥 馬上重練剛錯的題目
@@ -1315,12 +1442,18 @@ export function PracticeTab({
 
       {/* 主題目卡 */}
       <div className="paper-card p-6 sm:p-8 text-center space-y-5">
-        <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-500">
-          <span className="hidden sm:inline">⌨️ 鍵盤 1–4 速選{mode === 'mock200' ? ' · ←/→ 切題 · F 標記' : ' · Enter 下一題'}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-500">
+          <span className="hidden sm:inline">
+            {blindWrite && q.type === 'shape'
+              ? '⌨️ Enter 疊紅字揭曉 · 1 寫對了 · 2 寫錯收錄'
+              : `⌨️ 鍵盤 1–4 速選${mode === 'mock200' ? ' · ←/→ 切題 · F 標記' : ' · Enter 下一題'}`}
+          </span>
           <span className="mx-auto sm:mx-0">
             {q.type === 'sound'
               ? '選出標紅字的【教育部審訂讀音】'
-              : '依注音選出空格【教育部標準國字】'}
+              : blindWrite
+                ? '先依注音在九宮格盲寫國字，再疊紅字比對自評'
+                : '依注音選出空格【教育部標準國字】'}
           </span>
           {mode === 'mock200' ? (
             <button
@@ -1335,17 +1468,40 @@ export function PracticeTab({
               <Flag className="w-3.5 h-3.5" /> {isFlagged ? '已標記' : '標記待查'}
             </button>
           ) : q.type === 'shape' ? (
-            <button
-              type="button"
-              onClick={() => setShowWritePad((v) => !v)}
-              className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full border text-xs font-bold cursor-pointer ${
-                showWritePad
-                  ? 'bg-[#c84b31] text-white border-[#c84b31]'
-                  : 'bg-white text-[#1e3a5f] border-[#d6c9b2]'
-              }`}
-            >
-              ✍️ {showWritePad ? '收起手寫格' : '九宮格手寫'}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+              {!revealed && !blindRevealed && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !blindWrite;
+                    setBlindWrite(next);
+                    setBlindRevealed(false);
+                    if (next) setShowWritePad(true);
+                  }}
+                  className={`whitespace-nowrap px-3 py-1 rounded-full border text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition ${
+                    blindWrite
+                      ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]'
+                      : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                  }`}
+                >
+                  {blindWrite ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  {blindWrite ? '改回四選一' : '切換盲寫不看選項'}
+                </button>
+              )}
+              {!blindWrite && (
+                <button
+                  type="button"
+                  onClick={() => setShowWritePad((v) => !v)}
+                  className={`whitespace-nowrap px-3 py-1 rounded-full border text-xs font-bold cursor-pointer ${
+                    showWritePad
+                      ? 'bg-[#c84b31] text-white border-[#c84b31]'
+                      : 'bg-white text-[#1e3a5f] border-[#d6c9b2]'
+                  }`}
+                >
+                  ✍️ {showWritePad ? '收起手寫格' : '九宮格手寫'}
+                </button>
+              )}
+            </div>
           ) : (
             <span className="hidden sm:inline" />
           )}
@@ -1359,20 +1515,97 @@ export function PracticeTab({
           </div>
         )}
 
-        {/* 九宮格手寫默寫畫布（字形題可展開，魔鬼筆畫特訓預設開啟） */}
-        {q.type === 'shape' && showWritePad && mode !== 'mock200' && (
+        {/* 九宮格手寫默寫畫布（字形題可展開，魔鬼筆畫盲寫特訓必開） */}
+        {q.type === 'shape' && (showWritePad || blindWrite) && mode !== 'mock200' && (
           <div className="flex justify-center pt-1">
             <HandwritingPad
               targetChar={q.answer}
               hintZhuyin={q.targetChar}
               strokeTip={q.strokeTip}
-              defaultShowOverlay={revealed}
+              defaultShowOverlay={blindWrite ? blindRevealed : revealed}
+              hideOverlayToggle={blindWrite && !blindRevealed}
             />
           </div>
         )}
 
-        {/* 作答區：注音拼組模式 vs 四選一模式 */}
-        {mode === 'zhuyinBuild' && q.type === 'sound' ? (
+        {/* 作答區：注音拼組模式 vs 盲寫自評模式 vs 四選一模式 */}
+        {blindWrite && q.type === 'shape' && !revealed ? (
+          <div className="max-w-xl mx-auto space-y-4 pt-1">
+            {!blindRevealed ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setBlindRevealed(true)}
+                  className="neo-press w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-[#c84b31] hover:bg-[#b53e25] text-white font-extrabold text-base inline-flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                >
+                  <Eye className="w-5 h-5" /> 寫好了，疊加紅字標楷體揭曉正解
+                </button>
+                <p className="text-xs text-slate-500 m-0">
+                  先在上方九宮格手寫完整個字再揭曉，最能抓出考場手寫漏點漏撇的盲點～
+                </p>
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-[#fbf8f1] border-2 border-[#c84b31]/40 text-left space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-500">教育部標準國字：</span>
+                    <span className="px-3 py-0.5 rounded-xl bg-[#eaf5ef] text-[#1b4332] font-kai text-3xl font-extrabold">
+                      {q.answer}
+                    </span>
+                  </div>
+                  <div className="flex gap-1.5 shrink-0">
+                    <a
+                      href={getQuestionDictUrl(q)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-white text-xs font-bold text-[#1e3a5f] border border-[#d6c9b2] inline-flex items-center gap-1"
+                    >
+                      教育部辭典 <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={getMoeStrokeUrl(q.answer)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-white text-xs font-bold text-[#c84b31] border border-[#d6c9b2] inline-flex items-center gap-1"
+                    >
+                      筆順動畫 <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+
+                <p className="text-sm text-slate-800 leading-relaxed m-0">{q.explanation}</p>
+                {getMoeEvidenceText(q) && (
+                  <p className="text-xs font-semibold text-[#2d6a4f] m-0">📖 依據：{getMoeEvidenceText(q)}</p>
+                )}
+                {q.strokeTip && (
+                  <div className="p-2.5 rounded-xl bg-white border border-[#f2b8a8] text-xs font-bold text-[#c84b31] flex items-start gap-1.5">
+                    <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>魔鬼筆畫核對：{q.strokeTip}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleBlindSelfGrade(true)}
+                    className="neo-press py-3 px-4 rounded-xl bg-[#2d6a4f] hover:bg-[#23563f] text-white font-bold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" /> 我寫對了（完全符合標準字）
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleBlindSelfGrade(false)}
+                    className="neo-press py-3 px-4 rounded-xl bg-[#c84b31] hover:bg-[#b53e25] text-white font-bold text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <XCircle className="w-4 h-4" /> 寫錯／漏筆畫（收進錯字本）
+                  </button>
+                </div>
+
+                <ReportQuestion key={q.id} questionId={q.id} phrase={q.phrase} answer={q.answer} />
+              </div>
+            )}
+          </div>
+        ) : mode === 'zhuyinBuild' && q.type === 'sound' ? (
           <div className="space-y-4 text-left max-w-xl mx-auto">
             <div className="p-4 rounded-2xl bg-[#fbf8f1] border-2 border-[#1e3a5f]/30 flex items-center justify-between">
               <div>

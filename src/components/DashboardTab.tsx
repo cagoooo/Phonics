@@ -14,6 +14,7 @@ interface DashboardTabProps {
   onStartMock200: () => void;
   onStartWrongReview: () => void;
   onStartPolyphoneTwin: () => void;
+  onStartShapeTwin: () => void;
   onGoPrint: () => void;
 }
 
@@ -27,6 +28,7 @@ export function DashboardTab({
   onStartMock200,
   onStartWrongReview,
   onStartPolyphoneTwin,
+  onStartShapeTwin,
   onGoPrint,
 }: DashboardTabProps) {
   const levelMeta = getLevelMeta(levelScope);
@@ -90,6 +92,13 @@ export function DashboardTab({
               className="neo-press px-5 py-3.5 lg:px-6 lg:py-4 rounded-2xl bg-teal-600/90 hover:bg-teal-600 text-white font-bold text-sm lg:text-base inline-flex items-center gap-2 cursor-pointer"
             >
               👯 雙胞胎破音 PK
+            </button>
+            <button
+              type="button"
+              onClick={onStartShapeTwin}
+              className="neo-press px-5 py-3.5 lg:px-6 lg:py-4 rounded-2xl bg-amber-600/90 hover:bg-amber-600 text-white font-bold text-sm lg:text-base inline-flex items-center gap-2 cursor-pointer"
+            >
+              🧩 形近字雙胞胎 PK
             </button>
           </div>
         </div>

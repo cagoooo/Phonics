@@ -32,6 +32,7 @@ import {
   loadActiveClass,
   loadCustomQuestions,
   loadLevelScope,
+  loadPrintHeaderOrg,
   loadRecords,
   loadStudentProfile,
   loadWrongBook,
@@ -88,7 +89,10 @@ export default function App() {
     title?: string;
     taskKey?: string;
     level?: LevelScope;
+    wrongQuestionIds?: string[];
+    wrongLabel?: string;
   } | null>(null);
+  const [practiceBusy, setPracticeBusy] = useState(false);
   const [leaderboard, setLeaderboard] = useState<WeeklyEffortEntry[]>([]);
   const [levelScope, setLevelScope] = useState<LevelScope>(
     () => parseLevelFromSearch(window.location.search) ?? loadLevelScope(),
@@ -386,6 +390,8 @@ export default function App() {
   ];
 
   const studentLabel = profile ? `${profile.nickname}（${seatLabel(profile)}）` : '';
+  const defaultHeaderOrg =
+    activeClass && activeClass.classId !== HOME_CLASS_ID ? activeClass.className : '';
 
   return (
     <>
@@ -495,6 +501,7 @@ export default function App() {
                 value={levelScope}
                 elementaryCount={ELEMENTARY_QUESTIONS.length}
                 juniorCount={JUNIOR_QUESTIONS.length}
+                locked={activeTab === 'practice' && practiceBusy}
                 onChange={handleChangeLevel}
               />
               <Suspense fallback={pageLoading}>
@@ -521,6 +528,10 @@ export default function App() {
                       setPracticePreset({ mode: 'polyphoneTwin' });
                       setActiveTab('practice');
                     }}
+                    onStartShapeTwin={() => {
+                      setPracticePreset({ mode: 'shapeTwin' });
+                      setActiveTab('practice');
+                    }}
                     onGoPrint={() => setActiveTab('print')}
                   />
                 )}
@@ -534,6 +545,7 @@ export default function App() {
                     wrongBook={wrongBook}
                     initialPreset={practicePreset}
                     onPresetConsumed={() => setPracticePreset(null)}
+                    onBusyChange={setPracticeBusy}
                     onCompleteSession={handleCompleteSession}
                     onMarkWrongManual={handleMarkWrongManual}
                   />
@@ -543,18 +555,25 @@ export default function App() {
                   <WrongBookTab
                     allQuestions={allQuestions}
                     wrongBook={wrongBook}
-                    onStartWrongReview={() => {
-                      setPracticePreset({ mode: 'wrongReview' });
+                    onStartWrongReview={(ids, label) => {
+                      setPracticePreset({
+                        mode: 'wrongReview',
+                        wrongQuestionIds: ids,
+                        wrongLabel: label,
+                      });
                       setActiveTab('practice');
                     }}
-                    onPrintWrongSheet={(qs) =>
+                    onPrintWrongSheet={(qs, filterLabel) =>
                       handleTriggerPrint({
                         kind: 'wrongSheet',
-                        title: '個人專屬字音字形錯字加強訂正卷',
+                        title: filterLabel
+                          ? `個人專屬「${filterLabel}」錯字加強訂正卷`
+                          : '個人專屬字音字形錯字加強訂正卷',
                         subtitle: '針對個人待攻克錯字生成，請以正楷工整訂正 3 遍',
                         questions: qs,
                         showAnswers: true,
                         studentLabel,
+                        headerOrg: loadPrintHeaderOrg() || defaultHeaderOrg || undefined,
                       })
                     }
                     onReopenWord={handleReopenWord}
@@ -568,6 +587,7 @@ export default function App() {
                     allQuestions={allQuestions}
                     wrongBook={wrongBook}
                     studentLabel={studentLabel}
+                    defaultHeaderOrg={defaultHeaderOrg}
                     onTriggerPrint={handleTriggerPrint}
                   />
                 )}

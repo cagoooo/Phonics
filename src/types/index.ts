@@ -47,7 +47,8 @@ export type PracticeMode =
   | 'zhuyinBuild'
   | 'strokeDrill'
   | 'wrongReview'
-  | 'polyphoneTwin';
+  | 'polyphoneTwin'
+  | 'shapeTwin';
 
 export interface PracticeRecord {
   recordId: string;
@@ -112,6 +113,7 @@ export interface PrintJobConfig {
   questions: Question[];
   showAnswers: boolean;
   studentLabel?: string;
+  headerOrg?: string;
   layout?: 'horizontal' | 'vertical';
 }
 

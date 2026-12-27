@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Link2 } from 'lucide-react';
+import { Check, Link2, Lock } from 'lucide-react';
 import type { LevelScope } from '../types';
 import { buildLevelShareUrl, getLevelMeta, LEVEL_OPTIONS } from '../lib/level';
 import { siteBaseUrl } from '../lib/classLink';
@@ -8,6 +8,7 @@ interface LevelSwitcherProps {
   value: LevelScope;
   elementaryCount: number;
   juniorCount: number;
+  locked?: boolean;
   onChange: (next: LevelScope) => void;
 }
 
@@ -15,11 +16,30 @@ export function LevelSwitcher({
   value,
   elementaryCount,
   juniorCount,
+  locked = false,
   onChange,
 }: LevelSwitcherProps) {
   const [copied, setCopied] = useState(false);
   const activeMeta = getLevelMeta(value);
   const totalCount = elementaryCount + juniorCount;
+
+  if (locked) {
+    return (
+      <div
+        role="status"
+        aria-label="作答中已鎖定訓練組別"
+        className="no-print mb-4 rounded-2xl border border-[#e2d7c2] bg-[#fbf8f1] px-4 py-2 text-xs font-bold text-[#1e3a5f] flex flex-wrap items-center justify-between gap-2"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <Lock className="w-3.5 h-3.5 text-[#c84b31]" />
+          <span>
+            作答中已鎖定：{activeMeta.icon} {activeMeta.label}
+          </span>
+        </span>
+        <span className="text-slate-500 font-semibold">結束或退出本回練習後即可切換組別</span>
+      </div>
+    );
+  }
 
   const countOf = (scope: LevelScope) =>
     scope === 'elementary' ? elementaryCount : scope === 'junior' ? juniorCount : totalCount;

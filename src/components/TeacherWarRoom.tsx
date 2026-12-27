@@ -191,6 +191,7 @@ export function TeacherWarRoom({
       questions: qs,
       showAnswers: true,
       studentLabel: isHome ? '石門國小語文競賽培訓隊' : classInfo.className,
+      headerOrg: isHome ? undefined : classInfo.className,
     });
   };
 
