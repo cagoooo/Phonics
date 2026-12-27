@@ -7,7 +7,7 @@ const ACK_KEY = 'phonics_sw_ack_ver';
 const DISMISS_KEY = 'phonics_sw_dismiss_ver';
 const LAST_SEEN_KEY = 'phonics_last_seen_build';
 const PAGE_BUILD_VERSION = typeof __BUILD_VERSION__ !== 'undefined' ? __BUILD_VERSION__ : '1.0.0-localdev';
-const WHATS_NEW = '題庫逐題和教育部辭典核對過了，修正「湖泊、混淆、說服」等讀音，謝謝幫忙抓錯的老師';
+const WHATS_NEW = '題庫用五份教育部資料再核對一次，每題解析都附上辭典詞條，點「教育部辭典」就能直接查證';
 
 function getWorkerVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {

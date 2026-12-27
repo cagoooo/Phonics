@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_QUESTIONS, SHAPE_QUESTIONS, SOUND_QUESTIONS } from '../../data/questions';
+import { MOE_EVIDENCE } from '../../data/moeEvidence';
+import { BUILTIN_QUESTIONS, SHAPE_QUESTIONS, SOUND_QUESTIONS, getMoeEvidenceText, getQuestionDictUrl } from '../../data/questions';
 import { POLYPHONE_PAIRS } from '../../data/polyphonePairs';
 import { DEDUCTION_TRAPS } from '../../data/resources';
 
@@ -70,7 +71,7 @@ const VERIFIED_READINGS: Record<string, [string, string]> = {
   開花結果: ['結', 'ㄐㄧㄝˊ'],
   結巴: ['結', 'ㄐㄧㄝ'],
   安步當車: ['當', 'ㄉㄤ'],
-  螳臂當車: ['當', 'ㄉㄤˇ'],
+  勢不可當: ['當', 'ㄉㄤˇ'],
   銳不可當: ['當', 'ㄉㄤˇ'],
   單槍匹馬: ['匹', 'ㄆㄧ'],
   馬匹: ['匹', 'ㄆㄧ'],
@@ -88,9 +89,10 @@ const VERIFIED_READINGS: Record<string, [string, string]> = {
   從容不迫: ['從', 'ㄘㄨㄥ'],
 };
 
-/** 兩部辭典的標準讀音彼此不同，拿來考學生不公平，題目一律避開 */
+/** 教育部的各部辭典標準讀音彼此不同，拿來考學生不公平，題目一律避開 */
 const DISPUTED_WORDS = [
   '投奔', '橫行霸道', '累贅', '擂臺', '擂台', '幹勁', '使勁', '模樣', '模子', '口角', '穿鑿', '鑿壁', '開鑿', '確鑿',
+  '良莠不齊', '螳臂當車', '拋頭露面',
 ];
 
 /**
@@ -109,7 +111,6 @@ const ALTERNATE_READINGS: Record<string, [string, string]> = {
   附庸風雅: ['庸', 'ㄩㄥˊ'],
   嗟來之食: ['嗟', 'ㄐㄩㄝ'],
   慷慨: ['慨', 'ㄎㄞˋ'],
-  良莠不齊: ['莠', 'ㄧㄡˇ'],
   對稱: ['稱', 'ㄔㄣˋ'],
   稱心: ['稱', 'ㄔㄣˋ'],
   提防: ['提', 'ㄉㄧ'],
@@ -120,7 +121,8 @@ const ALTERNATE_READINGS: Record<string, [string, string]> = {
 const ACCEPTED_SPELLINGS = [
   '走頭無路', '直接了當', '直捷了當', '毛骨聳然', '毛骨竦然', '沒精打彩', '厲精圖治', '憤不顧身', '忿不顧身',
   '游歷山河', '遊刃有餘', '游刃有餘', '唯妙維肖', '惟妙維肖', '伶丁孤苦', '孤苦伶丁', '勢不可當', '芒然無措', '週而復始',
-  '帳棚林立', '莫明其妙',
+  '帳棚林立', '莫明其妙', '名符其實', '如法泡製', '中流底柱', '挺而走險', '對證下藥', '絡驛不絕', '盛氣陵人',
+  '含胡不清', '由豫不決', '游豫不決', '平空捏造',
 ];
 
 const ZHUYIN = /˙?[\u3105-\u3129]+[ˊˇˋ]?/g;
@@ -135,6 +137,50 @@ function clausesWithZhuyin(text: string): Array<{ text: string; readings: string
 }
 
 describe('題庫與教育部辭典對齊', () => {
+  it('每一題都有教育部詞條當依據，詞語、考的字和讀音都一致', () => {
+    // [編號, 完整詞語, 考的字, 讀音]
+    const items: Array<[string, string, string, string]> = [
+      ...BUILTIN_QUESTIONS.map((q): [string, string, string, string] =>
+        q.type === 'sound'
+          ? [q.id, q.phrase, q.targetChar, q.answer]
+          : [q.id, fillBlank(q.phrase, q.answer), q.answer, q.targetChar],
+      ),
+      ...POLYPHONE_PAIRS.flatMap((p): Array<[string, string, string, string]> => [
+        [`${p.id}a`, p.a.phrase, p.char, p.a.answer],
+        [`${p.id}b`, p.b.phrase, p.char, p.b.answer],
+      ]),
+    ];
+    const wrong: string[] = [];
+    for (const [id, phrase, char, reading] of items) {
+      const evidence = MOE_EVIDENCE[id];
+      if (!evidence) wrong.push(`${id} ${phrase}：還沒有教育部詞條`);
+      else if (!phrase.includes(evidence[0]) || !evidence[0].includes(char)) wrong.push(`${id} ${phrase}：詞條「${evidence[0]}」對不上`);
+      else if (evidence[1] !== reading) wrong.push(`${id} ${phrase}：${reading} 應為 ${evidence[1]}`);
+      else if (!/^[簡修成小]+$/.test(evidence[2])) wrong.push(`${id} ${phrase}：沒有標明辭典`);
+    }
+    expect(wrong).toEqual([]);
+    // 題目刪掉或改編號時，舊的依據也要一起清掉
+    expect(Object.keys(MOE_EVIDENCE)).toHaveLength(items.length);
+  });
+
+  it('辭典連結直接開到這一題的詞條，優先開比賽取音依據的簡編本', () => {
+    const byId = (id: string) => BUILTIN_QUESTIONS.find((q) => q.id === id)!;
+    const url = (id: string) => decodeURIComponent(getQuestionDictUrl(byId(id)));
+    expect(url('S011')).toBe('https://dict.concised.moe.edu.tw/search.jsp?md=1&word=湖泊');
+    expect(getMoeEvidenceText(byId('S011'))).toBe('教育部《國語辭典簡編本》「湖泊」');
+    // 簡編本沒收的詞，改開修訂本
+    expect(url('S073')).toBe('https://dict.revised.moe.edu.tw/search.jsp?md=1&word=落枕');
+    // 老師自訂題沒有核對過的詞條，只查考的字，也不標示教育部依據
+    const custom = { ...byId('S011'), id: 'CTEST' };
+    expect(decodeURIComponent(getQuestionDictUrl(custom))).toBe('https://dict.revised.moe.edu.tw/search.jsp?md=1&word=泊');
+    expect(getMoeEvidenceText(custom)).toBeNull();
+  });
+
+  it('解析不使用平板可能顯示不出來的罕用字', () => {
+    const bad = BUILTIN_QUESTIONS.filter((q) => /[\u{10000}-\u{10FFFF}]/u.test(`${q.explanation}${q.strokeTip ?? ''}`)).map((q) => q.id);
+    expect(bad).toEqual([]);
+  });
+
   it('字音題的正解和教育部讀音一致', () => {
     const wrong: string[] = [];
     for (const q of SOUND_QUESTIONS) {

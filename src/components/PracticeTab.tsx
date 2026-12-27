@@ -21,7 +21,7 @@ import {
 import { HandwritingPad } from './HandwritingPad';
 import { PolyphoneTwinDrill } from './PolyphoneTwinDrill';
 import type { PracticeMode, PracticeRecord, Question, QuestionCategory, QuestionType, WrongWordEntry } from '../types';
-import { buildQuizSet, getMoeDictUrl, getMoeStrokeUrl } from '../data/questions';
+import { buildQuizSet, getMoeEvidenceText, getMoeStrokeUrl, getQuestionDictUrl } from '../data/questions';
 import { calculateCompetitionScore, calculateSpeedQpm } from '../lib/scoring';
 import { getDueWrongWords } from '../lib/srs';
 import {
@@ -1095,7 +1095,7 @@ export function PracticeTab({
                   </div>
                   <div className="flex gap-1.5 shrink-0">
                     <a
-                      href={getMoeDictUrl(q.type === 'sound' ? q.targetChar : q.answer)}
+                      href={getQuestionDictUrl(q)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="px-2.5 py-1 rounded-lg bg-white border border-[#d6c9b2] text-xs font-semibold text-[#1e3a5f] inline-flex items-center gap-1"
@@ -1474,7 +1474,7 @@ export function PracticeTab({
               </div>
               <div className="flex gap-1.5 shrink-0 whitespace-nowrap">
                 <a
-                  href={getMoeDictUrl(q.type === 'sound' ? q.targetChar : q.answer)}
+                  href={getQuestionDictUrl(q)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-2.5 py-1 rounded-lg bg-white text-xs font-bold text-[#1e3a5f] border border-[#d6c9b2] inline-flex items-center gap-1"
@@ -1495,6 +1495,9 @@ export function PracticeTab({
             </div>
 
             <p className="text-sm text-slate-800 leading-relaxed">{q.explanation}</p>
+            {getMoeEvidenceText(q) && (
+              <p className="text-xs font-semibold text-[#2d6a4f]">📖 依據：{getMoeEvidenceText(q)}</p>
+            )}
             {q.strokeTip && (
               <div className="p-2.5 rounded-xl bg-white/80 border border-[#f2b8a8] text-xs font-bold text-[#c84b31] flex items-start gap-1.5">
                 <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ExternalLink, Flame, Printer, Sparkles, CheckCircle2, RotateCcw, PenTool } from 'lucide-react';
 import type { Question, WrongWordEntry } from '../types';
-import { getMoeDictUrl, getMoeStrokeUrl } from '../data/questions';
+import { getMoeEvidenceText, getMoeStrokeUrl, getQuestionDictUrl } from '../data/questions';
 import { generateMnemonicTip } from '../lib/geminiClient';
 import { loadAiTipsCache, saveAiTip } from '../lib/storage';
 import { HandwritingPad } from './HandwritingPad';
@@ -195,6 +195,9 @@ export function WrongBookTab({
                 </div>
 
                 <p className="text-xs text-slate-700 leading-relaxed">{q.explanation}</p>
+                {getMoeEvidenceText(q) && (
+                  <p className="text-xs font-semibold text-[#2d6a4f]">📖 依據：{getMoeEvidenceText(q)}</p>
+                )}
                 {q.strokeTip && (
                   <div className="text-xs font-bold text-[#c84b31] bg-[#fdf0ec] px-3 py-1.5 rounded-xl">
                     ✍️ {q.strokeTip}
@@ -224,7 +227,7 @@ export function WrongBookTab({
               <div className="pt-2 border-t border-[#efe8da] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex gap-1.5 flex-wrap">
                   <a
-                    href={getMoeDictUrl(q.type === 'sound' ? q.targetChar : q.answer)}
+                    href={getQuestionDictUrl(q)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-2.5 py-1 rounded-lg bg-[#fbf8f1] border border-[#d6c9b2] text-[11px] font-bold text-[#1e3a5f] inline-flex items-center gap-1"
