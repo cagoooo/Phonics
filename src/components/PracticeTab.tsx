@@ -23,6 +23,7 @@ import { PolyphoneTwinDrill } from './PolyphoneTwinDrill';
 import type { PracticeMode, PracticeRecord, Question, QuestionCategory, QuestionType, WrongWordEntry } from '../types';
 import { buildQuizSet, getMoeEvidenceText, getMoeStrokeUrl, getQuestionDictUrl } from '../data/questions';
 import { calculateCompetitionScore, calculateSpeedQpm } from '../lib/scoring';
+import { gradeAnswers } from '../lib/grading';
 import { getDueWrongWords } from '../lib/srs';
 import {
   ZHUYIN_FINALS,
@@ -136,6 +137,7 @@ export function PracticeTab({
   // 結算結果
   const [lastRecord, setLastRecord] = useState<PracticeRecord | null>(null);
   const [sessionWrongQuestions, setSessionWrongQuestions] = useState<Question[]>([]);
+  const [sessionUnanswered, setSessionUnanswered] = useState<Question[]>([]);
 
   const dueWrongs = useMemo(() => getDueWrongWords(wrongBook), [wrongBook]);
   const activeWrongIds = useMemo(
@@ -389,32 +391,9 @@ export function PracticeTab({
     const ansMap = overrideAnswers || answers;
     const spentSec = Math.max(1, Math.floor((Date.now() - startTs) / 1000));
     const durationSec = mode === 'mock200' ? Math.min(MOCK_LIMIT_SEC, spentSec) : spentSec;
-    let soundTotal = 0;
-    let soundCorrect = 0;
-    let shapeTotal = 0;
-    let shapeCorrect = 0;
-    const wrongIds: string[] = [];
-    const wrongList: Question[] = [];
-    const reviewedCorrectIds: string[] = [];
-
-    for (const q of questions) {
-      const userAns = ansMap[q.id] || '';
-      const isRight =
-        q.type === 'sound' ? compareZhuyin(userAns, q.answer) : userAns.trim() === q.answer.trim();
-      if (q.type === 'sound') {
-        soundTotal += 1;
-        if (isRight) soundCorrect += 1;
-      } else {
-        shapeTotal += 1;
-        if (isRight) shapeCorrect += 1;
-      }
-      if (isRight) {
-        if (activeWrongIds.has(q.id)) reviewedCorrectIds.push(q.id);
-      } else {
-        wrongIds.push(q.id);
-        wrongList.push(q);
-      }
-    }
+    const { soundCorrect, soundTotal, shapeCorrect, shapeTotal, wrong, unanswered, reviewedCorrectIds } =
+      gradeAnswers(questions, ansMap, activeWrongIds);
+    const wrongIds = wrong.map((q) => q.id);
 
     const totalQ = soundTotal + shapeTotal;
     const score = calculateCompetitionScore(soundCorrect, soundTotal, shapeCorrect, shapeTotal);
@@ -434,7 +413,8 @@ export function PracticeTab({
     };
 
     setLastRecord(record);
-    setSessionWrongQuestions(wrongList);
+    setSessionWrongQuestions(wrong);
+    setSessionUnanswered(unanswered);
     setStage('summary');
     clearPracticeSnapshot();
     onCompleteSession(record, wrongIds, reviewedCorrectIds);
@@ -521,6 +501,7 @@ export function PracticeTab({
     };
     setLastRecord(record);
     setSessionWrongQuestions([]);
+    setSessionUnanswered([]);
     setStage('summary');
     onCompleteSession(record, [], []);
   };
@@ -1105,6 +1086,47 @@ export function PracticeTab({
   // ==================== STAGE: SUMMARY ====================
   if (stage === 'summary' && lastRecord) {
     const speedOk = lastRecord.speedQpm >= 20;
+    const renderReviewRow = (q: Question) => (
+      <div
+        key={q.id}
+        className="p-3.5 rounded-2xl bg-[#fdfaf5] border border-[#e5dcc9] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+      >
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#f3ede0] text-[#1e3a5f]">
+              {q.type === 'sound' ? '字音' : '字形'}
+            </span>
+            <span className="font-kai text-lg font-bold text-[#1e3a5f]">{q.phrase}</span>
+            <span className="text-xs text-slate-500">考：{q.targetChar}</span>
+            <span className="text-sm font-extrabold text-[#2d6a4f]">正解：{q.answer}</span>
+          </div>
+          <p className="text-xs text-slate-600 mt-1">{q.explanation}</p>
+          {q.strokeTip && (
+            <p className="text-xs font-bold text-[#c84b31] mt-0.5">✍️ {q.strokeTip}</p>
+          )}
+        </div>
+        <div className="flex gap-1.5 shrink-0">
+          <a
+            href={getQuestionDictUrl(q)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-2.5 py-1 rounded-lg bg-white border border-[#d6c9b2] text-xs font-semibold text-[#1e3a5f] inline-flex items-center gap-1"
+          >
+            辭典 <ExternalLink className="w-3 h-3" />
+          </a>
+          {q.type === 'shape' && (
+            <a
+              href={getMoeStrokeUrl(q.answer)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-1 rounded-lg bg-white border border-[#d6c9b2] text-xs font-semibold text-[#c84b31] inline-flex items-center gap-1"
+            >
+              筆順 <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+        </div>
+      </div>
+    );
     return (
       <div className="space-y-5 max-w-5xl mx-auto">
         <div className="paper-card p-6 text-center space-y-4">
@@ -1167,49 +1189,18 @@ export function PracticeTab({
               📕 本次答錯清單（共 {sessionWrongQuestions.length} 題，已自動收錄進錯字攻克本）
             </h3>
             <div className="space-y-2.5">
-              {sessionWrongQuestions.map((q) => (
-                <div
-                  key={q.id}
-                  className="p-3.5 rounded-2xl bg-[#fdfaf5] border border-[#e5dcc9] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                >
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#f3ede0] text-[#1e3a5f]">
-                        {q.type === 'sound' ? '字音' : '字形'}
-                      </span>
-                      <span className="font-kai text-lg font-bold text-[#1e3a5f]">{q.phrase}</span>
-                      <span className="text-xs text-slate-500">考：{q.targetChar}</span>
-                      <span className="text-sm font-extrabold text-[#2d6a4f]">正解：{q.answer}</span>
-                    </div>
-                    <p className="text-xs text-slate-600 mt-1">{q.explanation}</p>
-                    {q.strokeTip && (
-                      <p className="text-xs font-bold text-[#c84b31] mt-0.5">✍️ {q.strokeTip}</p>
-                    )}
-                  </div>
-                  <div className="flex gap-1.5 shrink-0">
-                    <a
-                      href={getQuestionDictUrl(q)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-1 rounded-lg bg-white border border-[#d6c9b2] text-xs font-semibold text-[#1e3a5f] inline-flex items-center gap-1"
-                    >
-                      辭典 <ExternalLink className="w-3 h-3" />
-                    </a>
-                    {q.type === 'shape' && (
-                      <a
-                        href={getMoeStrokeUrl(q.answer)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-2.5 py-1 rounded-lg bg-white border border-[#d6c9b2] text-xs font-semibold text-[#c84b31] inline-flex items-center gap-1"
-                      >
-                        筆順 <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
+              {sessionWrongQuestions.map(renderReviewRow)}
             </div>
           </div>
+        )}
+
+        {sessionUnanswered.length > 0 && (
+          <details className="paper-card p-5">
+            <summary className="font-extrabold text-[#1e3a5f] text-base cursor-pointer">
+              ⬜ 沒作答 {sessionUnanswered.length} 題（不給分，也不會放進錯字攻克本），點開看正解
+            </summary>
+            <div className="space-y-2.5 mt-3">{sessionUnanswered.map(renderReviewRow)}</div>
+          </details>
         )}
       </div>
     );
