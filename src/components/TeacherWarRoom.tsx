@@ -23,6 +23,7 @@ import {
   seatLabel,
   siteBaseUrl,
 } from '../lib/classLink';
+import { describeLastActive, STALE_DAYS } from '../lib/lastActive';
 import { buildTaskShareUrl } from '../lib/taskLink';
 import type {
   ClassInfo,
@@ -444,63 +445,76 @@ export function TeacherWarRoom({
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse min-w-[600px]">
                 <thead>
-                  <tr className="bg-[#1e3a5f] text-white text-left text-xs">
-                    <th className="py-2.5 px-3 rounded-tl-xl">班級座號／代號</th>
-                    <th className="py-2.5 px-3">練習回數</th>
-                    <th className="py-2.5 px-3">累計題數</th>
-                    <th className="py-2.5 px-3">平均得分</th>
-                    <th className="py-2.5 px-3">平均速度</th>
-                    <th className="py-2.5 px-3">待攻克錯字</th>
-                    <th className="py-2.5 px-3 rounded-tr-xl">操作</th>
+                  <tr className="bg-[#1e3a5f] text-white text-left text-xs break-keep">
+                    <th className="py-2.5 px-2 lg:px-3 rounded-tl-xl">班級座號／<wbr />代號</th>
+                    <th className="py-2.5 px-2 lg:px-3">最近<wbr />上線</th>
+                    <th className="py-2.5 px-2 lg:px-3">練習<wbr />回數</th>
+                    <th className="py-2.5 px-2 lg:px-3">累計<wbr />題數</th>
+                    <th className="py-2.5 px-2 lg:px-3">平均<wbr />得分</th>
+                    <th className="py-2.5 px-2 lg:px-3">平均<wbr />速度</th>
+                    <th className="py-2.5 px-2 lg:px-3">待攻克<wbr />錯字</th>
+                    <th className="py-2.5 px-2 lg:px-3 rounded-tr-xl">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#efe8da]">
-                  {data.students.map((st) => (
-                    <tr key={st.studentId} className="hover:bg-[#fbf8f1]">
-                      <td className="py-2.5 px-3 font-bold text-[#1e3a5f]">
-                        {st.nickname}{' '}
-                        <span className="text-xs font-normal text-slate-500 whitespace-nowrap">({seatLabel(st)})</span>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">{st.practiceCount} 次</td>
-                      <td className="py-2.5 px-3 font-bold whitespace-nowrap">{st.totalQuestions} 題</td>
-                      <td className="py-2.5 px-3 font-bold text-[#1e3a5f] whitespace-nowrap">{st.avgScore} 分</td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${
-                            st.avgSpeedQpm >= 20
-                              ? 'bg-[#eaf5ef] text-[#2d6a4f]'
-                              : 'bg-amber-50 text-amber-800'
-                          }`}
+                  {data.students.map((st) => {
+                    const active = describeLastActive(st.lastActiveAt);
+                    return (
+                      <tr key={st.studentId} className="hover:bg-[#fbf8f1]">
+                        <td className="py-2.5 px-2 lg:px-3 font-bold text-[#1e3a5f]">
+                          {st.nickname}{' '}
+                          <span className="text-xs font-normal text-slate-500 whitespace-nowrap">({seatLabel(st)})</span>
+                        </td>
+                        <td
+                          className={`py-2.5 px-2 lg:px-3 whitespace-nowrap ${active.stale ? 'font-bold text-[#c84b31]' : ''}`}
+                          title={active.detail}
                         >
-                          {st.avgSpeedQpm} 題/分
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 font-bold text-[#c84b31] whitespace-nowrap">{st.activeWrongCount} 字</td>
-                      <td className="py-2.5 px-3">
-                        <div className="flex flex-col lg:flex-row gap-2 whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedStudent(st);
-                              setLetter('');
-                            }}
-                            className="px-3 py-1 rounded-full bg-[#f3ede0] hover:bg-[#1e3a5f] hover:text-white text-xs font-bold text-[#1e3a5f] cursor-pointer"
+                          {active.label}
+                        </td>
+                        <td className="py-2.5 px-2 lg:px-3 whitespace-nowrap">{st.practiceCount} 次</td>
+                        <td className="py-2.5 px-2 lg:px-3 font-bold whitespace-nowrap">{st.totalQuestions} 題</td>
+                        <td className="py-2.5 px-2 lg:px-3 font-bold text-[#1e3a5f] whitespace-nowrap">{st.avgScore} 分</td>
+                        <td className="py-2.5 px-2 lg:px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${
+                              st.avgSpeedQpm >= 20
+                                ? 'bg-[#eaf5ef] text-[#2d6a4f]'
+                                : 'bg-amber-50 text-amber-800'
+                            }`}
                           >
-                            查看診斷
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setResettingStudent(st)}
-                            className="px-3 py-1 rounded-full bg-white border border-[#d6c9b2] hover:border-[#c84b31] hover:text-[#c84b31] text-xs font-bold text-slate-600 cursor-pointer"
-                          >
-                            重設通關碼
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            {st.avgSpeedQpm} 題/分
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 lg:px-3 font-bold text-[#c84b31] whitespace-nowrap">{st.activeWrongCount} 字</td>
+                        <td className="py-2.5 px-2 lg:px-3">
+                          <div className="flex flex-col lg:flex-row gap-2 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedStudent(st);
+                                setLetter('');
+                              }}
+                              className="px-3 py-1 rounded-full bg-[#f3ede0] hover:bg-[#1e3a5f] hover:text-white text-xs font-bold text-[#1e3a5f] cursor-pointer"
+                            >
+                              查看診斷
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setResettingStudent(st)}
+                              className="px-3 py-1 rounded-full bg-white border border-[#d6c9b2] hover:border-[#c84b31] hover:text-[#c84b31] text-xs font-bold text-slate-600 cursor-pointer"
+                            >
+                              重設通關碼
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
+              <p className="mt-2 text-xs text-slate-500">
+                「最近上線」是最後一次登入或交卷的日子，滿 {STALE_DAYS} 天沒上線會變成紅字
+              </p>
             </div>
           )}
         </div>
@@ -509,9 +523,14 @@ export function TeacherWarRoom({
         {selectedStudent && (
           <div className="paper-card p-5 border-2 border-[#1e3a5f]/30 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-extrabold text-[#1e3a5f]">
-                🔍 選手個別診斷：{selectedStudent.nickname}（{seatLabel(selectedStudent)}）
-              </h3>
+              <div>
+                <h3 className="text-base font-extrabold text-[#1e3a5f]">
+                  🔍 選手個別診斷：{selectedStudent.nickname}（{seatLabel(selectedStudent)}）
+                </h3>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  最近上線（登入或交卷）：{describeLastActive(selectedStudent.lastActiveAt).detail || '沒有紀錄'}
+                </div>
+              </div>
               <button
                 type="button"
                 disabled={letterLoading}
