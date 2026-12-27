@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { HandwritingPad } from './HandwritingPad';
 import { PolyphoneTwinDrill } from './PolyphoneTwinDrill';
+import { ReportQuestion } from './ReportQuestion';
 import type { PracticeMode, PracticeRecord, Question, QuestionCategory, QuestionType, WrongWordEntry } from '../types';
 import { buildQuizSet, getMoeEvidenceText, getMoeStrokeUrl, getQuestionDictUrl } from '../data/questions';
 import { calculateCompetitionScore, calculateSpeedQpm } from '../lib/scoring';
@@ -1090,7 +1091,7 @@ export function PracticeTab({
         key={q.id}
         className="p-3.5 rounded-2xl bg-[#fdfaf5] border border-[#e5dcc9] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
       >
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#f3ede0] text-[#1e3a5f]">
               {q.type === 'sound' ? '字音' : '字形'}
@@ -1103,6 +1104,9 @@ export function PracticeTab({
           {q.strokeTip && (
             <p className="text-xs font-bold text-[#c84b31] mt-0.5">✍️ {q.strokeTip}</p>
           )}
+          <div className="mt-1.5">
+            <ReportQuestion questionId={q.id} phrase={q.phrase} answer={q.answer} />
+          </div>
         </div>
         <div className="flex gap-1.5 shrink-0">
           <a
@@ -1587,6 +1591,7 @@ export function PracticeTab({
                 <span>魔鬼筆畫提示：{q.strokeTip}</span>
               </div>
             )}
+            <ReportQuestion key={q.id} questionId={q.id} phrase={q.phrase} answer={q.answer} />
 
             <div className="pt-2 flex justify-end">
               <button

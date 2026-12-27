@@ -3,7 +3,7 @@
  * 使用 clasp -u school 部署，綁定 Google 試算表。
  */
 
-var GAS_VERSION = '1.5.1';
+var GAS_VERSION = '1.6.0';
 
 var SHEET_STUDENTS = '學生名冊';
 var SHEET_RECORDS = '練習紀錄';
@@ -11,6 +11,7 @@ var SHEET_WRONGS = '錯題追蹤';
 var SHEET_CUSTOM_BANK = '校本題庫';
 var SHEET_TEST_LOGS = '測試紀錄';
 var SHEET_CLASSES = '班級清單';
+var SHEET_REPORTS = '題目回報';
 
 // 石門國小使用的保留代碼：對應沒有前綴的既有學號（501-08）
 var HOME_CLASS_ID = 'smes';
@@ -18,6 +19,9 @@ var HOME_CLASS_NAME = '石門國小';
 var MAX_CLASSES_PER_HOUR = 300;
 var MAX_TEACHER_PIN_FAILS = 10;
 var MAX_STUDENT_PIN_FAILS = 5;
+var MAX_REPORTS_PER_HOUR = 60;
+// 要和 src/lib/questionReport.ts 的 REPORT_REASONS 一致
+var REPORT_REASONS = { sound: '讀音錯', shape: '字形錯', unclear: '說明看不懂', other: '其他' };
 
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
@@ -83,6 +87,9 @@ function doPost(e) {
     }
     if (action === 'createClass') {
       return jsonOut_({ ok: true, data: handleCreateClass_(payload) });
+    }
+    if (action === 'reportQuestion') {
+      return jsonOut_({ ok: true, data: handleReportQuestion_(payload) });
     }
     if (action === 'studentAuth') {
       return jsonOut_({ ok: true, data: handleStudentAuth_(payload) });
@@ -857,6 +864,40 @@ function buildWeeklyLeaderboard_(cls) {
       return b.masteredCount - a.masteredCount;
     })
     .slice(0, 10);
+}
+
+/**
+ * 任何人都能回報題目錯誤，不用登入；只存題目和原因，不收學生資料
+ * 分頁在第一次有人回報時才建立，平常的登入和同步不用多檢查一張分頁
+ */
+function handleReportQuestion_(p) {
+  var questionId = String(p.questionId || '');
+  var reasonKey = String(p.reason || '');
+  if (!/^[A-Za-z0-9_-]{1,30}$/.test(questionId) || !Object.prototype.hasOwnProperty.call(REPORT_REASONS, reasonKey)) {
+    throw new Error('INVALID_REPORT');
+  }
+  var row = safeRow_([
+    Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm'),
+    questionId,
+    String(p.phrase || '').slice(0, 30),
+    String(p.answer || '').slice(0, 10),
+    REPORT_REASONS[reasonKey],
+    String(p.note || '').replace(/\s+/g, ' ').trim().slice(0, 100),
+    'v' + String(p.appVersion || '').slice(0, 20),
+    '待處理',
+  ]);
+
+  return withLock_(function () {
+    var cache = CacheService.getScriptCache();
+    var key = 'reports-' + Math.floor(Date.now() / 3600000);
+    var recent = Number(cache.get(key)) || 0;
+    if (recent >= MAX_REPORTS_PER_HOUR) throw new Error('TOO_MANY_ATTEMPTS');
+    cache.put(key, String(recent + 1), 3600);
+    ensureSheetWithHeaders_(SpreadsheetApp.getActiveSpreadsheet(), SHEET_REPORTS, [
+      '回報時間', '題目編號', '詞語', '網站上的答案', '原因', '補充說明', '網站版本', '處理狀態',
+    ]).appendRow(row);
+    return { saved: true };
+  });
 }
 
 function handleTeacherAddQuestion_(q) {

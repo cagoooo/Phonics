@@ -161,6 +161,9 @@ export function createGas() {
       computeDigest: (_alg: string, text: string) =>
         Array.from(new Int8Array(createHash('sha256').update(text, 'utf8').digest())),
       getUuid: () => randomUUID(),
+      /** 只支援後端用到的 yyyy-MM-dd HH:mm */
+      formatDate: (d: Date, timeZone: string) =>
+        new Date(d.getTime()).toLocaleString('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'short' }),
     },
   });
   vm.runInContext(GAS_SOURCE, ctx);

@@ -8,6 +8,7 @@ import type {
   WrongWordEntry,
 } from '../types';
 import { HOME_CLASS_ID } from './classLink';
+import type { ReportReason } from './questionReport';
 import { toPublicNickname } from './publicNickname';
 import { mergeWrongBooks } from './srs';
 import { loadGasUrl, loadRetryQueue, saveRetryQueue } from './storage';
@@ -123,6 +124,17 @@ export async function getClassInfo(classId: string): Promise<ClassInfo> {
 export async function createClass(className: string, teacherPin: string): Promise<ClassInfo> {
   const teacherPinHash = await hashPin(teacherPin, 'smes-phonics-teacher-v1');
   return postGas<ClassInfo>('createClass', { className, teacherPinHash });
+}
+
+/** 回報題目錯誤：只送題目和原因，不送是誰回報的 */
+export async function reportQuestion(report: {
+  questionId: string;
+  phrase: string;
+  answer: string;
+  reason: ReportReason;
+  note: string;
+}): Promise<void> {
+  await postGas('reportQuestion', { ...report, appVersion: __APP_VERSION__ });
 }
 
 export async function studentAuth(
