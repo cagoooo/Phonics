@@ -274,6 +274,102 @@ describe('老師重設學生通關碼', () => {
   });
 });
 
+describe('全班同時使用時不塞車', () => {
+  let a: string;
+  const wrong = (questionId: string, wrongCount = 1) => ({
+    questionId, wrongCount, consecutiveCorrect: 0, nextReviewAt: '2026-12-28T00:00:00.000Z',
+    lastWrongAt: '2026-12-27T00:00:00.000Z', status: 'active',
+  });
+  const queued = (fn: () => void) => gas.opsDuring(fn).filter((o) => o.locked);
+  const column = (sheet: string, col: number) => gas.sheets[sheet].rows.slice(1).map((r) => r[col]);
+
+  beforeEach(() => {
+    a = createClass('甲隊', 'teacherA');
+    auth(a, '501', '08', '1234');
+    sync(a, '501', '08', '1234', [record('r1')], [wrong('Q1'), wrong('Q2')]);
+  });
+
+  it('既有學生登入不用排隊，就算有人佔著也能登入', () => {
+    gas.queue.busy = true;
+    const login = auth(a, '501', '08', '1234');
+    expect(login.data.records).toHaveLength(1);
+    expect(login.data.wrongBook).toHaveLength(2);
+  });
+
+  it('同步時沒有新資料就不用排隊，也不重寫沒變的錯題', () => {
+    gas.queue.busy = true;
+    const ops = gas.opsDuring(() => {
+      expect(sync(a, '501', '08', '1234', [record('r1')], [wrong('Q1'), wrong('Q2')]).ok).toBe(true);
+    });
+    expect(ops.filter((o) => o.op === 'write').map((o) => o.sheet)).toEqual(['學生名冊']);
+  });
+
+  it('既有錯題只更新有變的那一筆', () => {
+    sync(a, '501', '08', '1234', [], [wrong('Q1'), wrong('Q2', 5)]);
+    expect(column('錯題追蹤', 2)).toEqual([1, 5]);
+    expect(gas.opsDuring(() => sync(a, '501', '08', '1234', [], [wrong('Q1', 3), wrong('Q2', 5)]))
+      .filter((o) => o.op === 'write' && o.sheet === '錯題追蹤')).toHaveLength(1);
+    expect(column('錯題追蹤', 2)).toEqual([3, 5]);
+  });
+
+  it('寫入新成績時，排隊區內只補讀新增的列，不查名冊也不更新上線時間', () => {
+    const ops = queued(() => sync(a, '501', '08', '1234', [record('r1'), record('r2')], [wrong('Q3')]));
+    expect(ops.filter((o) => o.op === 'write').map((o) => o.sheet)).toEqual(['練習紀錄', '錯題追蹤']);
+    expect(ops.map((o) => o.sheet)).not.toContain('學生名冊');
+  });
+
+  it('排隊期間別的同學先寫入，兩人的成績都要在', () => {
+    auth(a, '501', '09', '1234');
+    gas.queue.whileWaiting = () => sync(a, '501', '09', '1234', [record('other')], [wrong('Q9')]);
+    expect(sync(a, '501', '08', '1234', [record('mine')], [wrong('Q8')]).ok).toBe(true);
+    expect(column('練習紀錄', 0)).toEqual(['r1', 'other', 'mine']);
+    expect(column('錯題追蹤', 1)).toEqual(['Q1', 'Q2', 'Q9', 'Q8']);
+  });
+
+  it('就算排到後讀到的最後一列是舊的，也不會蓋掉別人的成績', () => {
+    auth(a, '501', '09', '1234');
+    gas.queue.staleReads = true;
+    gas.queue.whileWaiting = () => sync(a, '501', '09', '1234', [record('other')], [wrong('Q9')]);
+    sync(a, '501', '08', '1234', [record('m1'), record('m2')], [wrong('Q7'), wrong('Q8')]);
+    expect(column('練習紀錄', 0)).toEqual(['r1', 'other', 'm1', 'm2']);
+    expect(column('錯題追蹤', 1)).toEqual(['Q1', 'Q2', 'Q9', 'Q7', 'Q8']);
+  });
+
+  it('試算表原本的 1000 列用完了，還是寫得進去', () => {
+    const rows = gas.sheets['練習紀錄'].rows;
+    while (rows.length < 1000) rows.push([`old${rows.length}`, '', 'x-501-01', 'quick', 0, 0, 0, 0, 0, 0, 0, '[]']);
+    expect(sync(a, '501', '08', '1234', [record('m1'), record('m2'), record('m3')], []).ok).toBe(true);
+    expect(column('練習紀錄', 0).slice(-3)).toEqual(['m1', 'm2', 'm3']);
+  });
+
+  it('同一位學生的兩台裝置同時送出，不會重複寫入', () => {
+    const send = (count: number) => sync(a, '501', '08', '1234', [record('r2')], [wrong('Q3', count)]);
+    gas.queue.whileWaiting = () => send(1);
+    send(4);
+    expect(column('練習紀錄', 0)).toEqual(['r1', 'r2']);
+    expect(column('錯題追蹤', 1)).toEqual(['Q1', 'Q2', 'Q3']);
+    expect(column('錯題追蹤', 2)).toEqual([1, 1, 4]);
+  });
+
+  it('同一位新學生連按兩次加入，只會建立一筆，通關碼不同的那次要被擋下', () => {
+    gas.queue.whileWaiting = () => auth(a, '501', '10', '1234');
+    expect(auth(a, '501', '10', '1234').data.isNew).toBe(false);
+
+    gas.queue.whileWaiting = () => auth(a, '501', '11', '1234');
+    expect(auth(a, '501', '11', '9999').error).toBe('INVALID_PIN');
+    expect(column('學生名冊', 0)).toEqual([`${a}-501-08`, `${a}-501-10`, `${a}-501-11`]);
+  });
+
+  it('排太久就回報忙線，而且什麼都沒寫入', () => {
+    gas.queue.busy = true;
+    const before = JSON.stringify(Object.values(gas.sheets).map((s) => s.rows));
+    expect(auth(a, '501', '20', '1234').error).toBe('BUSY');
+    expect(sync(a, '501', '08', '1234', [record('r2')], [wrong('Q1', 9)]).error).toBe('BUSY');
+    expect(gas.post('createClass', { className: '乙隊', teacherPinHash: teacherHash('x') }).error).toBe('BUSY');
+    expect(JSON.stringify(Object.values(gas.sheets).map((s) => s.rows))).toBe(before);
+  });
+});
+
 describe('試算表公式注入', () => {
   it('使用者輸入的文字一律存成純文字', () => {
     const evil = '=IMPORTXML("https://evil.test")';

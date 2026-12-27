@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Cloud, Lock, UserCheck, X, LogOut } from 'lucide-react';
 import type { ClassInfo, PracticeRecord, Question, StudentProfile, WrongWordEntry } from '../types';
-import { getClassInfo, studentAuth } from '../lib/gasClient';
+import { BUSY_HINT, getClassInfo, studentAuth } from '../lib/gasClient';
 import { extractClassId, seatLabel } from '../lib/classLink';
 import { loadGasUrl, saveGasUrl } from '../lib/storage';
 
@@ -47,6 +47,7 @@ export function StudentAuthModal({
   const [gasUrlInput, setGasUrlInput] = useState(loadGasUrl());
   const [showAdvanced, setShowAdvanced] = useState(!loadGasUrl());
   const [loading, setLoading] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState('');
   const [classLink, setClassLink] = useState('');
 
@@ -91,13 +92,16 @@ export function StudentAuthModal({
     setLoading(true);
     try {
       if (!activeClass && linkClassId) onJoinClass(await getClassInfo(linkClassId));
-      const res = await studentAuth({
-        classId: linkClassId ?? '',
-        classNo: classNo.trim(),
-        seatNo: seatNo.trim(),
-        pin: pin.trim(),
-        nickname: nickname.trim() || `${classNo.trim()}班${seatNo.trim().padStart(2, '0')}號`,
-      });
+      const res = await studentAuth(
+        {
+          classId: linkClassId ?? '',
+          classNo: classNo.trim(),
+          seatNo: seatNo.trim(),
+          pin: pin.trim(),
+          nickname: nickname.trim() || `${classNo.trim()}班${seatNo.trim().padStart(2, '0')}號`,
+        },
+        () => setWaiting(true),
+      );
       onAuthenticated(res);
       setPin(''); // 共用電腦登出後，不留給下一位
       onClose();
@@ -115,11 +119,16 @@ export function StudentAuthModal({
         setError('請先加入班級：點老師給的班級連結，或把連結貼到上面的欄位');
       } else if (msg.includes('CLASS_NOT_FOUND')) {
         setError('找不到這個班級，請跟老師確認連結是否正確');
+      } else if (msg === 'BUSY') {
+        setError(BUSY_HINT);
+      } else if (msg === 'TIMEOUT' || msg === 'BAD_RESPONSE') {
+        setError('伺服器暫時沒有回應，請等幾秒再按一次登入，你的紀錄仍會安全存在本機');
       } else {
         setError(`同步連線失敗（${msg}），別擔心，你的紀錄仍會安全存在本機！`);
       }
     } finally {
       setLoading(false);
+      setWaiting(false);
     }
   };
 
@@ -320,6 +329,15 @@ export function StudentAuthModal({
               </div>
             )}
 
+            {waiting && (
+              <div
+                role="status"
+                className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900 font-semibold"
+              >
+                現在很多人同時登入，正在幫你排隊，請先不要關掉視窗
+              </div>
+            )}
+
             <div className="flex items-center justify-between pt-2">
               <button
                 type="button"
@@ -333,7 +351,7 @@ export function StudentAuthModal({
                 disabled={loading}
                 className="px-5 py-2.5 rounded-full bg-[#1e3a5f] text-white text-sm font-bold hover:opacity-95 disabled:opacity-50 cursor-pointer"
               >
-                {loading ? '同步連線中…' : '登入並同步進度'}
+                {waiting ? '排隊中…' : loading ? '同步連線中…' : '登入並同步進度'}
               </button>
             </div>
           </form>

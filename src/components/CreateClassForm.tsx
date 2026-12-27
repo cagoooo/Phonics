@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ClassInfo } from '../types';
-import { createClass } from '../lib/gasClient';
+import { BUSY_HINT, createClass } from '../lib/gasClient';
 
 interface CreateClassFormProps {
   onCreated: (info: ClassInfo, pin: string) => Promise<void>;
@@ -42,7 +42,9 @@ export function CreateClassForm({ onCreated }: CreateClassFormProps) {
           ? '目前建立班級的人比較多，請一小時後再試'
           : msg.includes('UNKNOWN_ACTION')
             ? '後端還沒更新到支援班級連結的版本，請聯絡平台管理老師'
-            : `建立失敗（${msg}），請稍後再試`,
+            : msg === 'BUSY'
+              ? BUSY_HINT
+              : `建立失敗（${msg}），請稍後再試`,
       );
     } finally {
       setLoading(false);
