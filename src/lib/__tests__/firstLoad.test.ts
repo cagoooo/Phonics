@@ -20,7 +20,7 @@ describe('第一次開啟：畫面先出來', () => {
 
   it('程式還沒下載完，就先看得到網站名稱', () => {
     const root = html.slice(html.indexOf('<div id="root">'), html.indexOf('<script type="module"'));
-    expect(root).toContain('國小國語字音字形訓練平台');
+    expect(root).toContain('國語字音字形訓練平台（國小・國中語文競賽）');
     expect(root).toContain('載入中');
   });
 });

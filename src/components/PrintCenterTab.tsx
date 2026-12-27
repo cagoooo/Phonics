@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Printer, FileCheck2, FileText, BookMarked } from 'lucide-react';
-import type { PrintJobConfig, Question, QuestionCategory, WrongWordEntry } from '../types';
+import type { LevelScope, PrintJobConfig, Question, QuestionCategory, WrongWordEntry } from '../types';
 import { buildQuizSet } from '../data/questions';
+import { getLevelMeta } from '../lib/level';
 
 interface PrintCenterTabProps {
+  levelScope: LevelScope;
+  scopedQuestions: Question[];
   allQuestions: Question[];
   wrongBook: WrongWordEntry[];
   studentLabel: string;
@@ -11,24 +14,38 @@ interface PrintCenterTabProps {
 }
 
 export function PrintCenterTab({
+  levelScope,
+  scopedQuestions,
   allQuestions,
   wrongBook,
   studentLabel,
   onTriggerPrint,
 }: PrintCenterTabProps) {
+  const levelMeta = getLevelMeta(levelScope);
   const [paperLayout, setPaperLayout] = useState<'horizontal' | 'vertical'>('horizontal');
   const [seedQuestions, setSeedQuestions] = useState<Question[]>(() =>
-    buildQuizSet(allQuestions, { type: 'mixed', category: 'all', difficulty: 0, count: 200 }),
+    buildQuizSet(scopedQuestions, { type: 'mixed', category: 'all', difficulty: 0, count: 200 }),
   );
   const [customCategory, setCustomCategory] = useState<QuestionCategory | 'all'>('成語易錯字');
   const [customCount, setCustomCount] = useState<number>(50);
   const [customQuestions, setCustomQuestions] = useState<Question[]>(() =>
-    buildQuizSet(allQuestions, { type: 'mixed', category: '成語易錯字', difficulty: 0, count: 50 }),
+    buildQuizSet(scopedQuestions, { type: 'mixed', category: '成語易錯字', difficulty: 0, count: 50 }),
   );
+
+  // 切換國小組／國中組／跨組挑戰時，重新依新組別抽卷
+  useEffect(() => {
+    setSeedQuestions(
+      buildQuizSet(scopedQuestions, { type: 'mixed', category: 'all', difficulty: 0, count: 200 }),
+    );
+    setCustomQuestions(
+      buildQuizSet(scopedQuestions, { type: 'mixed', category: customCategory, difficulty: 0, count: customCount }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [levelScope, scopedQuestions]);
 
   const regenerate200 = () => {
     setSeedQuestions(
-      buildQuizSet(allQuestions, { type: 'mixed', category: 'all', difficulty: 0, count: 200 }),
+      buildQuizSet(scopedQuestions, { type: 'mixed', category: 'all', difficulty: 0, count: 200 }),
     );
   };
 
@@ -36,7 +53,7 @@ export function PrintCenterTab({
     setCustomCategory(cat);
     setCustomCount(cnt);
     setCustomQuestions(
-      buildQuizSet(allQuestions, { type: 'mixed', category: cat, difficulty: 0, count: cnt }),
+      buildQuizSet(scopedQuestions, { type: 'mixed', category: cat, difficulty: 0, count: cnt }),
     );
   };
 
@@ -86,10 +103,10 @@ export function PrintCenterTab({
           <div className="flex items-start justify-between gap-2">
             <div>
               <span className="px-2.5 py-0.5 rounded-full bg-[#fdf0ec] text-[#c84b31] text-xs font-extrabold">
-                全國賽標準格式
+                全國賽標準格式 · {levelMeta.icon} {levelMeta.label}
               </span>
               <h3 className="text-base font-extrabold text-[#1e3a5f] mt-2">
-                📄 10 分鐘 200 題正式模擬卷（100 字音＋100 字形）
+                📄 {levelMeta.label} 10 分鐘 200 題正式模擬卷（100 字音＋100 字形）
               </h3>
               <p className="text-xs text-slate-600 mt-1">
                 同組抽題可分別印出「學生手寫卷」與「教師紅字解答卷」，題號 100% 對應、批改超輕鬆
@@ -117,7 +134,7 @@ export function PrintCenterTab({
               onClick={() =>
                 onTriggerPrint({
                   kind: 'mock200',
-                  title: '國小高年級國語字音字形正式模擬卷（200 題）',
+                  title: levelMeta.paperTitle,
                   subtitle: '時間：10 分鐘 ｜ 滿分：100 分（每字 0.5 分） ｜ 限用藍黑原子筆，塗改一律不計分',
                   questions: seedQuestions,
                   showAnswers: false,
@@ -135,7 +152,7 @@ export function PrintCenterTab({
               onClick={() =>
                 onTriggerPrint({
                   kind: 'answer200',
-                  title: '國小高年級國語字音字形模擬卷【教師紅字解答】',
+                  title: levelMeta.paperAnswerTitle,
                   subtitle: '與同組學生手寫卷題號完全對應，依教育部《一字多音審訂表》與標準字體校對',
                   questions: seedQuestions,
                   showAnswers: true,
@@ -241,7 +258,7 @@ export function PrintCenterTab({
             onClick={() =>
               onTriggerPrint({
                 kind: 'customQuiz',
-                title: `國語字音字形主題週考卷（${customCategory === 'all' ? '綜合' : customCategory} ${customQuestions.length} 題）`,
+                title: `${levelMeta.label}國語字音字形主題週考卷（${customCategory === 'all' ? '綜合' : customCategory} ${customQuestions.length} 題）`,
                 subtitle: '限用藍黑原子筆作答，塗改不計分',
                 questions: customQuestions,
                 showAnswers: false,
@@ -259,7 +276,7 @@ export function PrintCenterTab({
             onClick={() =>
               onTriggerPrint({
                 kind: 'customQuiz',
-                title: `國語字音字形主題週考卷【解答】（${customCategory === 'all' ? '綜合' : customCategory}）`,
+                title: `${levelMeta.label}國語字音字形主題週考卷【解答】（${customCategory === 'all' ? '綜合' : customCategory}）`,
                 subtitle: '教師批改對照用',
                 questions: customQuestions,
                 showAnswers: true,

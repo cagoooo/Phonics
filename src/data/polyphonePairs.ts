@@ -1,5 +1,9 @@
+import type { GradeLevel } from '../types';
+import { JUNIOR_POLYPHONE_PAIRS } from './juniorPolyphonePairs';
+
 export interface PolyphonePair {
   id: string;
+  level?: GradeLevel;
   char: string;
   a: { phrase: string; answer: string; meaning: string };
   b: { phrase: string; answer: string; meaning: string };
@@ -7,7 +11,7 @@ export interface PolyphonePair {
   memoryTip: string;
 }
 
-export const POLYPHONE_PAIRS: PolyphonePair[] = [
+export const ELEMENTARY_POLYPHONE_PAIRS: PolyphonePair[] = [
   {
     id: 'PP01',
     char: '供',
@@ -264,4 +268,11 @@ export const POLYPHONE_PAIRS: PolyphonePair[] = [
     choices: ['ㄉㄤ', 'ㄉㄤˇ', 'ㄉㄤˋ', 'ㄊㄤˇ'],
     memoryTip: '「安步當車」讀一聲 ㄉㄤ；意思是「阻擋」的「銳不可當、勢不可當」讀三聲 ㄉㄤˇ',
   },
+];
+
+export { JUNIOR_POLYPHONE_PAIRS };
+
+export const POLYPHONE_PAIRS: PolyphonePair[] = [
+  ...ELEMENTARY_POLYPHONE_PAIRS,
+  ...JUNIOR_POLYPHONE_PAIRS,
 ];

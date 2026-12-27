@@ -1,11 +1,24 @@
-import type { Question, QuestionCategory, QuestionType } from '../types';
+import type { LevelScope, Question, QuestionCategory, QuestionType } from '../types';
+import { matchesLevelScope } from '../lib/level';
 import { SOUND_QUESTIONS as BASE_SOUND_QUESTIONS } from './soundQuestions';
 import { EXTRA_SOUND_QUESTIONS } from './soundQuestionsExtra';
 import { SHAPE_QUESTIONS as BASE_SHAPE_QUESTIONS } from './shapeQuestions';
 import { EXTRA_SHAPE_QUESTIONS } from './shapeQuestionsExtra';
+import { JUNIOR_SOUND_QUESTIONS } from './juniorSoundQuestions';
+import { JUNIOR_SHAPE_QUESTIONS } from './juniorShapeQuestions';
 
-export const SOUND_QUESTIONS: Question[] = [...BASE_SOUND_QUESTIONS, ...EXTRA_SOUND_QUESTIONS];
-export const SHAPE_QUESTIONS: Question[] = [...BASE_SHAPE_QUESTIONS, ...EXTRA_SHAPE_QUESTIONS];
+export const ELEMENTARY_SOUND_QUESTIONS: Question[] = [...BASE_SOUND_QUESTIONS, ...EXTRA_SOUND_QUESTIONS];
+export const ELEMENTARY_SHAPE_QUESTIONS: Question[] = [...BASE_SHAPE_QUESTIONS, ...EXTRA_SHAPE_QUESTIONS];
+export const ELEMENTARY_QUESTIONS: Question[] = [
+  ...ELEMENTARY_SOUND_QUESTIONS,
+  ...ELEMENTARY_SHAPE_QUESTIONS,
+];
+
+export { JUNIOR_SOUND_QUESTIONS, JUNIOR_SHAPE_QUESTIONS };
+export const JUNIOR_QUESTIONS: Question[] = [...JUNIOR_SOUND_QUESTIONS, ...JUNIOR_SHAPE_QUESTIONS];
+
+export const SOUND_QUESTIONS: Question[] = [...ELEMENTARY_SOUND_QUESTIONS, ...JUNIOR_SOUND_QUESTIONS];
+export const SHAPE_QUESTIONS: Question[] = [...ELEMENTARY_SHAPE_QUESTIONS, ...JUNIOR_SHAPE_QUESTIONS];
 
 export const BUILTIN_QUESTIONS: Question[] = [...SOUND_QUESTIONS, ...SHAPE_QUESTIONS];
 
@@ -42,11 +55,18 @@ export function buildQuizSet(
     category: QuestionCategory | 'all';
     difficulty: 0 | 1 | 2 | 3;
     count: number;
+    /** 若指定組別，只從該組別抽題（未指定則使用傳入 pool 原樣） */
+    level?: LevelScope;
     /** 要比較常抽到的題目和比重（見 getPracticeFocus）；200 題模擬卷一律隨機，不使用 */
     focus?: Map<string, number>;
   },
 ): Question[] {
-  const filtered = pool.filter((q) => {
+  const levelPool =
+    options.level && options.level !== 'all'
+      ? pool.filter((q) => matchesLevelScope(q, options.level!))
+      : pool;
+
+  const filtered = levelPool.filter((q) => {
     if (options.type !== 'mixed' && q.type !== options.type) return false;
     if (options.category !== 'all' && q.category !== options.category) return false;
     if (options.difficulty !== 0 && q.difficulty !== options.difficulty) return false;
@@ -58,15 +78,15 @@ export function buildQuizSet(
     const shapes = shuffleArray(filtered.filter((q) => q.type === 'shape'));
     const pickSound = sounds.slice(0, 100);
     const pickShape = shapes.slice(0, 100);
-    // If custom filter narrows below 100 each, top up from full bank so mock200 always has 100+100
+    // If custom filter narrows below 100 each, top up from same-level pool so mock200 always has 100+100
     if (pickSound.length < 100) {
       const used = new Set(pickSound.map((q) => q.id));
-      const extra = shuffleArray(pool.filter((q) => q.type === 'sound' && !used.has(q.id)));
+      const extra = shuffleArray(levelPool.filter((q) => q.type === 'sound' && !used.has(q.id)));
       pickSound.push(...extra.slice(0, 100 - pickSound.length));
     }
     if (pickShape.length < 100) {
       const used = new Set(pickShape.map((q) => q.id));
-      const extra = shuffleArray(pool.filter((q) => q.type === 'shape' && !used.has(q.id)));
+      const extra = shuffleArray(levelPool.filter((q) => q.type === 'shape' && !used.has(q.id)));
       pickShape.push(...extra.slice(0, 100 - pickShape.length));
     }
     return [...pickSound, ...pickShape];

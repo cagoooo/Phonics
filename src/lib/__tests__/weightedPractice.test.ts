@@ -100,9 +100,9 @@ describe('一般練習抽題', () => {
       expect(picked).toHaveLength(200);
       hits += picked.filter((q) => focus.has(q.id)).length;
     }
-    // 完全隨機時，40 題裡平均會抽到大約 10 題
-    expect(hits / 40).toBeGreaterThan(7);
-    expect(hits / 40).toBeLessThan(13);
+    const expected = (20 * 100) / soundIds.length + (20 * 100) / shapeIds.length;
+    expect(hits / 40).toBeGreaterThan(expected - 3);
+    expect(hits / 40).toBeLessThan(expected + 3);
   });
 });
 

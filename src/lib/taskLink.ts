@@ -1,5 +1,6 @@
-import type { QuestionCategory, QuestionType } from '../types';
+import type { LevelScope, QuestionCategory, QuestionType } from '../types';
 import { QUESTION_CATEGORIES, toCurrentCategory } from './category';
+import { parseLevelFromSearch } from './level';
 
 export interface TeacherTaskPreset {
   category: QuestionCategory | 'all';
@@ -7,6 +8,7 @@ export interface TeacherTaskPreset {
   count: number;
   title?: string;
   classId?: string;
+  level?: LevelScope;
 }
 
 const VALID_CATEGORIES = new Set<string>(['all', ...QUESTION_CATEGORIES]);
@@ -23,6 +25,9 @@ export function buildTaskShareUrl(baseUrl: string, task: TeacherTaskPreset): str
   }
   if (task.classId) {
     url.searchParams.set('class', task.classId);
+  }
+  if (task.level && task.level !== 'elementary') {
+    url.searchParams.set('level', task.level);
   }
   return url.toString();
 }
@@ -43,6 +48,7 @@ export function parseTaskFromSearch(search: string): TeacherTaskPreset | null {
   const rawCount = Number(params.get('count') || '20');
   const count = Number.isFinite(rawCount) ? Math.max(5, Math.min(100, Math.round(rawCount))) : 20;
   const title = params.get('title')?.trim() || undefined;
+  const level = parseLevelFromSearch(search);
 
-  return { category, type, count, title };
+  return level ? { category, type, count, title, level } : { category, type, count, title };
 }

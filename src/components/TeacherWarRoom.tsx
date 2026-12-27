@@ -27,6 +27,7 @@ import { describeLastActive, STALE_DAYS } from '../lib/lastActive';
 import { buildTaskShareUrl } from '../lib/taskLink';
 import type {
   ClassInfo,
+  LevelScope,
   PrintJobConfig,
   Question,
   QuestionCategory,
@@ -85,6 +86,7 @@ export function TeacherWarRoom({
   const [copied, setCopied] = useState(false);
 
   // 老師一鍵派任務連結
+  const [taskLevel, setTaskLevel] = useState<LevelScope>('elementary');
   const [taskCat, setTaskCat] = useState<QuestionCategory | 'all'>('成語易錯字');
   const [taskType, setTaskType] = useState<QuestionType | 'mixed'>('mixed');
   const [taskCount, setTaskCount] = useState<number>(30);
@@ -203,7 +205,7 @@ export function TeacherWarRoom({
       const text = await generateParentLetter(
         st,
         phrases,
-        isHome ? '桃園市龍潭區石門國民小學' : '國小',
+        isHome ? '桃園市龍潭區石門國民小學' : '語文競賽培訓隊',
       );
       setLetter(text);
     } catch (err) {
@@ -266,7 +268,7 @@ export function TeacherWarRoom({
               <ArrowLeft className="w-4 h-4" />
               <span>返回前台首頁</span>
             </button>
-            <span className="text-xs font-bold text-slate-500">開放全國國小老師免費使用</span>
+            <span className="text-xs font-bold text-slate-500">開放全國國小・國中老師免費使用</span>
           </div>
 
           <div className="paper-card p-6 sm:p-8 space-y-5">
@@ -596,7 +598,17 @@ export function TeacherWarRoom({
               </p>
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <select
+              value={taskLevel}
+              onChange={(e) => setTaskLevel(e.target.value as LevelScope)}
+              aria-label="指定任務組別"
+              className="px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-xs font-bold"
+            >
+              <option value="elementary">🏫 國小組</option>
+              <option value="junior">🎓 國中組</option>
+              <option value="all">🔥 跨組挑戰</option>
+            </select>
             <select
               value={taskCat}
               onChange={(e) => setTaskCat(e.target.value as QuestionCategory | 'all')}
@@ -646,6 +658,7 @@ export function TeacherWarRoom({
               count: taskCount,
               title: taskTitle,
               classId: classInfo.classId,
+              level: taskLevel,
             });
             return (
               <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">

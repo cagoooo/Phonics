@@ -1,8 +1,10 @@
 import { Flame, Gauge, Target, BookOpenCheck, ArrowRight, Trophy, AlertCircle, Medal } from 'lucide-react';
 import type { DashboardStats } from '../lib/scoring';
-import type { QuestionCategory, WeeklyEffortEntry } from '../types';
+import type { LevelScope, QuestionCategory, WeeklyEffortEntry } from '../types';
+import { getLevelMeta } from '../lib/level';
 
 interface DashboardTabProps {
+  levelScope: LevelScope;
   stats: DashboardStats;
   leaderboard: WeeklyEffortEntry[];
   /** 目前榮譽牆屬於哪個班級；null 代表還沒加入班級 */
@@ -16,6 +18,7 @@ interface DashboardTabProps {
 }
 
 export function DashboardTab({
+  levelScope,
   stats,
   leaderboard,
   wallClassName,
@@ -26,6 +29,7 @@ export function DashboardTab({
   onStartPolyphoneTwin,
   onGoPrint,
 }: DashboardTabProps) {
+  const levelMeta = getLevelMeta(levelScope);
   const speedReached = stats.avgSpeedQpm >= 20;
   const speedGap = Math.max(0, Math.round((20 - stats.avgSpeedQpm) * 10) / 10);
   const progressToNext = stats.rank.nextMilestone
@@ -43,13 +47,18 @@ export function DashboardTab({
       >
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
           <div className="space-y-3 max-w-3xl">
-            <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 px-3.5 py-1.5 rounded-full bg-white/15 text-amber-200 text-xs lg:text-sm font-bold">
-              <span className="whitespace-nowrap">{stats.rank.badge} 目前稱號：{stats.rank.title}</span>
-              {stats.rank.nextTitle && (
-                <span className="opacity-85 whitespace-nowrap">
-                  · 距「{stats.rank.nextTitle}」進度 {progressToNext}%
-                </span>
-              )}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 px-3.5 py-1.5 rounded-full bg-white/15 text-amber-200 text-xs lg:text-sm font-bold">
+                <span className="whitespace-nowrap">{stats.rank.badge} 目前稱號：{stats.rank.title}</span>
+                {stats.rank.nextTitle && (
+                  <span className="opacity-85 whitespace-nowrap">
+                    · 距「{stats.rank.nextTitle}」進度 {progressToNext}%
+                  </span>
+                )}
+              </div>
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#c84b31]/90 text-white text-xs lg:text-sm font-bold whitespace-nowrap">
+                {levelMeta.icon} 目前：{levelMeta.label}
+              </span>
             </div>
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-snug">
               每天穩穩練 10 分鐘，你的字音字形實力肉眼看得見！

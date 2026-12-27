@@ -16,7 +16,7 @@ interface WrongBookTabProps {
   onReopenWord: (questionId: string) => void;
 }
 
-type FilterMode = 'active' | 'due' | 'sound' | 'shape' | 'mastered';
+type FilterMode = 'active' | 'due' | 'sound' | 'shape' | 'junior' | 'mastered';
 
 export function WrongBookTab({
   allQuestions,
@@ -48,6 +48,7 @@ export function WrongBookTab({
           return entry.status === 'active' && new Date(entry.nextReviewAt).getTime() <= nowMs;
         if (filter === 'sound') return entry.status === 'active' && q.type === 'sound';
         if (filter === 'shape') return entry.status === 'active' && q.type === 'shape';
+        if (filter === 'junior') return entry.status === 'active' && q.level === 'junior';
         return entry.status === 'mastered';
       })
       .sort((a, b) => b.entry.wrongCount - a.entry.wrongCount);
@@ -116,6 +117,14 @@ export function WrongBookTab({
           },
           { k: 'sound', label: '待攻克・字音' },
           { k: 'shape', label: '待攻克・字形' },
+          ...(activeQuestions.some((q) => q.level === 'junior')
+            ? [
+                {
+                  k: 'junior',
+                  label: `🎓 國中組 (${activeQuestions.filter((q) => q.level === 'junior').length})`,
+                },
+              ]
+            : []),
           { k: 'mastered', label: `🏆 已攻克榮譽牆 (${wrongBook.filter((w) => w.status === 'mastered').length})` },
         ].map((tab) => (
           <button
@@ -166,6 +175,11 @@ export function WrongBookTab({
                     >
                       {q.type === 'sound' ? '字音' : '字形'} · {q.category}
                     </span>
+                    {q.level === 'junior' && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fdf0ec] text-[#c84b31]">
+                        🎓 國中組
+                      </span>
+                    )}
                     <span className="text-[11px] font-bold text-[#c84b31]">
                       累計錯 {entry.wrongCount} 次
                     </span>

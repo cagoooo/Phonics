@@ -142,7 +142,7 @@ def draw_og_preview() -> Image.Image:
     f_stat_lbl = load_font(FONT_REG, 20)
     for box, num_txt, lbl_txt, bg_c, num_c, lbl_c in [
         ((800, 424, 948, 548), "200 題", "10 分鐘模擬", (42, 78, 122), (254, 240, 138), (226, 232, 240)),
-        ((964, 424, 1112, 548), "540+", "教育部審訂", (45, 106, 79), (255, 255, 255), (209, 250, 229)),
+        ((964, 424, 1112, 548), "1,196", "教育部審訂", (45, 106, 79), (255, 255, 255), (209, 250, 229)),
     ]:
         draw.rounded_rectangle(list(box), radius=20, fill=bg_c)
         mid_x = (box[0] + box[2]) // 2
@@ -153,7 +153,7 @@ def draw_og_preview() -> Image.Image:
 
     # Left content block (auto-sized pill!)
     f_badge = load_font(FONT_BOLD, 24)
-    badge_txt = "全國語文競賽・國小高年級培訓"
+    badge_txt = "全國語文競賽・國小・國中組"
     b_box = draw.textbbox((0, 0), badge_txt, font=f_badge)
     bw = b_box[2] - b_box[0]
     bh = b_box[3] - b_box[1]
@@ -163,8 +163,8 @@ def draw_og_preview() -> Image.Image:
     draw.text((px0 + 28 - b_box[0], py0 + (48 - bh) // 2 - b_box[1]), badge_txt, font=f_badge, fill=(200, 75, 49))
 
     f_title = load_font(FONT_BOLD, 64)
-    draw.text((64, 138), "國小國語字音字形", font=f_title, fill=(21, 38, 61))
-    draw.text((64, 218), "全方位訓練平台", font=f_title, fill=(30, 58, 95))
+    draw.text((64, 138), "國語字音字形", font=f_title, fill=(21, 38, 61))
+    draw.text((64, 218), "國小・國中訓練平台", font=f_title, fill=(30, 58, 95))
 
     f_sub = load_font(FONT_REG, 28)
     draw.text((64, 314), "讓學生看見努力與速度，幫老師精準鎖定錯字", font=f_sub, fill=(71, 85, 105))

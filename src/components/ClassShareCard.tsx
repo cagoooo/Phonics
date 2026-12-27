@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, QrCode } from 'lucide-react';
 import qrcode from 'qrcode-generator';
-import type { ClassInfo } from '../types';
+import type { ClassInfo, LevelScope } from '../types';
 import { buildClassUrl, siteBaseUrl } from '../lib/classLink';
 
 function QrSvg({ text }: { text: string }) {
@@ -39,7 +39,8 @@ interface ClassShareCardProps {
 
 export function ClassShareCard({ classInfo, justCreated }: ClassShareCardProps) {
   const [copied, setCopied] = useState(false);
-  const url = buildClassUrl(siteBaseUrl(), classInfo.classId);
+  const [shareLevel, setShareLevel] = useState<LevelScope>('elementary');
+  const url = buildClassUrl(siteBaseUrl(), classInfo.classId, shareLevel);
 
   return (
     <div className="paper-card p-5 border-2 border-[#2d6a4f]/40 flex flex-col sm:flex-row gap-5 items-center sm:items-start">
@@ -52,6 +53,31 @@ export function ClassShareCard({ classInfo, justCreated }: ClassShareCardProps) 
           <p className="text-xs text-slate-600 mt-1 leading-relaxed">
             貼到班級群組，或投影 QR Code 讓學生掃描，學生點開後填班級、座號、通關碼就能加入，不必輸入任何代碼
           </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-bold text-slate-600">預設開啟組別：</span>
+          {(
+            [
+              ['elementary', '🏫 國小組'],
+              ['junior', '🎓 國中組'],
+              ['all', '🔥 跨組挑戰'],
+            ] as const
+          ).map(([lv, label]) => (
+            <button
+              key={lv}
+              type="button"
+              onClick={() => setShareLevel(lv)}
+              className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer transition ${
+                shareLevel === lv
+                  ? lv === 'junior'
+                    ? 'bg-[#c84b31] text-white border-[#c84b31]'
+                    : 'bg-[#1e3a5f] text-white border-[#1e3a5f]'
+                  : 'bg-white text-slate-700 border-[#d6c9b2] hover:bg-[#f3ede0]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         {justCreated && (
           <div className="p-3 rounded-xl bg-[#eaf5ef] border border-[#b7e4c7] text-xs font-bold text-[#2d6a4f] leading-relaxed">

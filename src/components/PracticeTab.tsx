@@ -21,9 +21,19 @@ import {
 import { HandwritingPad } from './HandwritingPad';
 import { PolyphoneTwinDrill } from './PolyphoneTwinDrill';
 import { ReportQuestion } from './ReportQuestion';
-import type { PracticeMode, PracticeRecord, Question, QuestionCategory, QuestionType, WrongWordEntry } from '../types';
+import type {
+  LevelScope,
+  PracticeMode,
+  PracticeRecord,
+  Question,
+  QuestionCategory,
+  QuestionType,
+  WrongWordEntry,
+} from '../types';
 import { getMoeEvidenceText, getQuestionDictUrl } from '../data/moeReference';
 import { buildQuizSet, getMoeStrokeUrl, withShuffledChoices } from '../data/questions';
+import { POLYPHONE_PAIRS } from '../data/polyphonePairs';
+import { filterByLevelScope, getLevelMeta } from '../lib/level';
 import { calculateCompetitionScore, calculateSpeedQpm } from '../lib/scoring';
 import { gradeAnswers } from '../lib/grading';
 import { QUESTION_CATEGORIES } from '../lib/category';
@@ -42,6 +52,8 @@ import { setQuizActive } from '../lib/quizActivity';
 import { MOCK_LIMIT_SEC, clearPracticeSnapshot, loadResumable, savePracticeSnapshot } from '../lib/practiceResume';
 
 interface PracticeTabProps {
+  levelScope: LevelScope;
+  scopedQuestions: Question[];
   allQuestions: Question[];
   /** 目前登入的學生（沒登入是空字串），沒做完的練習只給本人接著做 */
   ownerId: string;
@@ -53,6 +65,7 @@ interface PracticeTabProps {
     count?: number;
     title?: string;
     taskKey?: string;
+    level?: LevelScope;
   } | null;
   onPresetConsumed: () => void;
   onCompleteSession: (
@@ -89,6 +102,8 @@ function renderHighlightedPhrase(q: Question) {
 }
 
 export function PracticeTab({
+  levelScope,
+  scopedQuestions,
   allQuestions,
   ownerId,
   wrongBook,
@@ -97,6 +112,11 @@ export function PracticeTab({
   onCompleteSession,
   onMarkWrongManual,
 }: PracticeTabProps) {
+  const levelMeta = getLevelMeta(levelScope);
+  const polyphoneCount = useMemo(
+    () => filterByLevelScope(POLYPHONE_PAIRS, levelScope).length,
+    [levelScope],
+  );
   const [stage, setStage] = useState<Stage>('setup');
   const [mode, setMode] = useState<PracticeMode>('quick');
   const [qType, setQType] = useState<QuestionType | 'mixed'>('mixed');
@@ -190,6 +210,7 @@ export function PracticeTab({
         category: cat,
         difficulty: 0,
         count: initialPreset.count || 20,
+        level: initialPreset.level,
       });
     }
     setActiveTask({ title: initialPreset.title || '', key: initialPreset.taskKey || '' });
@@ -298,14 +319,16 @@ export function PracticeTab({
       category: QuestionCategory | 'all';
       difficulty: 0 | 1 | 2 | 3;
       count: number;
+      level?: LevelScope;
     },
   ) => {
     const useType = chosenMode === 'zhuyinBuild' ? 'sound' : chosenMode === 'strokeDrill' ? 'shape' : opts?.type ?? qType;
     const useCat = opts?.category ?? category;
     const useDiff = opts?.difficulty ?? difficulty;
     const useCount = chosenMode === 'mock200' ? 200 : opts?.count ?? count;
+    const pool = opts?.level ? filterByLevelScope(allQuestions, opts.level) : scopedQuestions;
 
-    const list = buildQuizSet(allQuestions, {
+    const list = buildQuizSet(pool, {
       type: useType,
       category: useCat,
       difficulty: useDiff,
@@ -379,11 +402,11 @@ export function PracticeTab({
   };
 
   const startFlashcards = () => {
-    const list = buildQuizSet(allQuestions, {
+    const list = buildQuizSet(scopedQuestions, {
       type: qType,
       category,
       difficulty,
-      count: Math.min(30, allQuestions.length),
+      count: Math.min(30, scopedQuestions.length),
       focus: getPracticeFocus(wrongBook),
     });
     if (list.length === 0) return;
@@ -526,7 +549,7 @@ export function PracticeTab({
   // ==================== STAGE: SETUP ====================
   if (stage === 'setup') {
     const categories: Array<QuestionCategory | 'all'> = ['all', ...QUESTION_CATEGORIES];
-    const matchedCount = allQuestions.filter((q) => {
+    const matchedCount = scopedQuestions.filter((q) => {
       if (qType !== 'mixed' && q.type !== qType) return false;
       if (category !== 'all' && q.category !== category) return false;
       if (difficulty !== 0 && q.difficulty !== difficulty) return false;
@@ -672,7 +695,7 @@ export function PracticeTab({
                 <Split className="w-5 h-5" />
               </span>
               <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800">
-                32 組經典對照
+                {polyphoneCount} 組{levelMeta.shortLabel}對照
               </span>
             </div>
             <h3 className="text-base font-extrabold text-[#1e3a5f] mt-3 group-hover:text-[#c84b31]">
@@ -748,7 +771,9 @@ export function PracticeTab({
         <div className="paper-card p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-extrabold text-[#1e3a5f]">🎛️ 自訂自由短測條件</h3>
+              <h3 className="text-base font-extrabold text-[#1e3a5f]">
+                🎛️ 自訂自由短測條件（{levelMeta.icon} {levelMeta.label}）
+              </h3>
               <p className="text-xs text-slate-500">目前條件符合 {matchedCount} 題可抽考</p>
             </div>
             <button
@@ -975,6 +1000,8 @@ export function PracticeTab({
   if (stage === 'polyphoneTwin') {
     return (
       <PolyphoneTwinDrill
+        key={levelScope}
+        levelScope={levelScope}
         onExit={() => setStage('setup')}
         onFinish={(correctPairs, totalPairs, durationSec) => {
           const score = calculateCompetitionScore(correctPairs * 2, totalPairs * 2, 0, 0);

@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { CheckCircle2, XCircle, Sparkles } from 'lucide-react';
 import { ReportQuestion } from './ReportQuestion';
+import type { LevelScope } from '../types';
 import { POLYPHONE_PAIRS, type PolyphonePair } from '../data/polyphonePairs';
 import { shuffleArray, withShuffledChoices } from '../data/questions';
+import { filterByLevelScope, getLevelMeta } from '../lib/level';
 import { playCorrectFx, playWrongFx } from '../lib/soundFx';
 
 interface PolyphoneTwinDrillProps {
+  levelScope?: LevelScope;
   onExit: () => void;
   onFinish?: (correctPairs: number, totalPairs: number, durationSec: number) => void;
 }
@@ -24,10 +27,12 @@ function highlightChar(phrase: string, char: string) {
   );
 }
 
-export function PolyphoneTwinDrill({ onExit, onFinish }: PolyphoneTwinDrillProps) {
-  const [pairs] = useState<PolyphonePair[]>(() =>
-    shuffleArray(POLYPHONE_PAIRS).slice(0, 12).map(withShuffledChoices),
-  );
+export function PolyphoneTwinDrill({ levelScope = 'elementary', onExit, onFinish }: PolyphoneTwinDrillProps) {
+  const [pairs] = useState<PolyphonePair[]>(() => {
+    const pool = filterByLevelScope(POLYPHONE_PAIRS, levelScope);
+    return shuffleArray(pool).slice(0, 12).map(withShuffledChoices);
+  });
+  const levelLabel = getLevelMeta(levelScope).label;
   const [idx, setIdx] = useState(0);
   const [pickA, setPickA] = useState('');
   const [pickB, setPickB] = useState('');
@@ -97,7 +102,9 @@ export function PolyphoneTwinDrill({ onExit, onFinish }: PolyphoneTwinDrillProps
           <span className="px-3 py-1 rounded-full bg-[#1e3a5f] text-white text-xs font-extrabold">
             第 {idx + 1} / {pairs.length} 組
           </span>
-          <span className="text-sm font-bold text-[#1e3a5f]">👯 破音字雙胞胎對決</span>
+          <span className="text-sm font-bold text-[#1e3a5f]">
+            👯 {levelLabel}破音字雙胞胎對決
+          </span>
         </div>
         <button
           type="button"

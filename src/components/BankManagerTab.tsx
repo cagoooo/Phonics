@@ -22,7 +22,9 @@ export function BankManagerTab({
   onSyncCloudBank,
 }: BankManagerTabProps) {
   const [search, setSearch] = useState('');
-  const [filterType, setFilterType] = useState<'all' | 'sound' | 'shape' | 'custom'>('all');
+  const [filterType, setFilterType] = useState<
+    'all' | 'elementary' | 'junior' | 'sound' | 'shape' | 'custom'
+  >('all');
   const [syncing, setSyncing] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -46,9 +48,20 @@ export function BankManagerTab({
   );
   const customIdSet = useMemo(() => new Set(customQuestions.map((q) => q.id)), [customQuestions]);
 
+  const elementaryBuiltinCount = useMemo(
+    () => builtinQuestions.filter((q) => q.level !== 'junior').length,
+    [builtinQuestions],
+  );
+  const juniorBuiltinCount = useMemo(
+    () => builtinQuestions.filter((q) => q.level === 'junior').length,
+    [builtinQuestions],
+  );
+
   const filtered = useMemo(() => {
     const kw = search.trim();
     return allQuestions.filter((q) => {
+      if (filterType === 'elementary' && q.level === 'junior') return false;
+      if (filterType === 'junior' && q.level !== 'junior') return false;
       if (filterType === 'sound' && q.type !== 'sound') return false;
       if (filterType === 'shape' && q.type !== 'shape') return false;
       if (filterType === 'custom' && !customIdSet.has(q.id)) return false;
@@ -145,7 +158,7 @@ export function BankManagerTab({
             🗂️ 題庫管理與擴充（目前共 {allQuestions.length} 題）
           </h2>
           <p className="text-xs text-slate-600 mt-1">
-            內建 <strong>{builtinQuestions.length} 題</strong>教育部審訂精選題 ＋ 校本／自訂 <strong>{customQuestions.length} 題</strong>，支援 CSV 與 Google 試算表無限擴充
+            內建 <strong>{builtinQuestions.length} 題</strong>教育部審訂精選題（國小組 {elementaryBuiltinCount} 題＋國中組 {juniorBuiltinCount} 題）＋ 校本／自訂 <strong>{customQuestions.length} 題</strong>，支援 CSV 與 Google 試算表無限擴充
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -342,6 +355,8 @@ export function BankManagerTab({
           <div className="flex flex-wrap gap-1.5">
             {[
               { k: 'all', label: `全部 (${allQuestions.length})` },
+              { k: 'elementary', label: `🏫 國小組 (${elementaryBuiltinCount})` },
+              { k: 'junior', label: `🎓 國中組 (${juniorBuiltinCount})` },
               { k: 'sound', label: '字音' },
               { k: 'shape', label: '字形' },
               { k: 'custom', label: `自訂 (${customQuestions.length})` },
@@ -349,7 +364,11 @@ export function BankManagerTab({
               <button
                 key={f.k}
                 type="button"
-                onClick={() => setFilterType(f.k as 'all' | 'sound' | 'shape' | 'custom')}
+                onClick={() =>
+                  setFilterType(
+                    f.k as 'all' | 'elementary' | 'junior' | 'sound' | 'shape' | 'custom',
+                  )
+                }
                 className={`px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
                   filterType === f.k
                     ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]'
@@ -372,6 +391,11 @@ export function BankManagerTab({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[11px] font-mono text-slate-400">{q.id}</span>
+                  {q.level === 'junior' && (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fdf0ec] text-[#c84b31]">
+                      🎓 國中組
+                    </span>
+                  )}
                   <span
                     className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                       q.type === 'sound' ? 'bg-blue-50 text-[#1e3a5f]' : 'bg-amber-50 text-amber-800'

@@ -1,8 +1,9 @@
-# 📚 國小國語字音字形訓練平台
+# 📚 國語字音字形訓練平台（國小・國中語文競賽）
 
-> 專為國小高年級語文競賽選手與指導老師打造的全方位培訓道場｜教育部一字多音審訂題庫・10 分鐘 200 題模擬考・艾賓浩斯錯字攻克本・正式紙本模擬卷列印・Google 試算表雲端同步
+> 專為國小高年級與國中語文競賽選手及指導老師打造的全方位培訓道場｜1,196 題教育部一字多音審訂題庫（國小組 796 題＋國中組 400 題）・52 組破音雙胞胎・10 分鐘 200 題模擬考・艾賓浩斯錯字攻克本・正式紙本模擬卷列印・Google 試算表雲端同步
 
 🌐 **線上正式版**：[https://cagoooo.github.io/Phonics/](https://cagoooo.github.io/Phonics/)
+🎓 **國中組直達入口**：[https://cagoooo.github.io/Phonics/?level=junior](https://cagoooo.github.io/Phonics/?level=junior)
 
 ---
 

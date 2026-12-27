@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Cloud, CloudOff, RefreshCw } from 'lucide-react';
 import type {
   ClassInfo,
+  LevelScope,
   PracticeMode,
   PracticeRecord,
   PrintJobConfig,
@@ -12,7 +13,8 @@ import type {
   WeeklyEffortEntry,
   WrongWordEntry,
 } from './types';
-import { BUILTIN_QUESTIONS } from './data/questions';
+import { BUILTIN_QUESTIONS, ELEMENTARY_QUESTIONS, JUNIOR_QUESTIONS } from './data/questions';
+import { filterByLevelScope, parseLevelFromSearch } from './lib/level';
 import {
   classIdOf,
   extractClassId,
@@ -29,12 +31,14 @@ import {
   isDataOwner,
   loadActiveClass,
   loadCustomQuestions,
+  loadLevelScope,
   loadRecords,
   loadStudentProfile,
   loadWrongBook,
   saveActiveClass,
   saveCustomQuestions,
   saveDataOwner,
+  saveLevelScope,
   saveRecords,
   saveStudentProfile,
   saveWrongBook,
@@ -47,6 +51,7 @@ import {
   syncStudentData,
 } from './lib/gasClient';
 import { DashboardTab } from './components/DashboardTab';
+import { LevelSwitcher } from './components/LevelSwitcher';
 import { PrintableReport } from './components/PrintableReport';
 import { StudentAuthModal } from './components/StudentAuthModal';
 import { SiteFooter } from './components/SiteFooter';
@@ -82,8 +87,12 @@ export default function App() {
     count?: number;
     title?: string;
     taskKey?: string;
+    level?: LevelScope;
   } | null>(null);
   const [leaderboard, setLeaderboard] = useState<WeeklyEffortEntry[]>([]);
+  const [levelScope, setLevelScope] = useState<LevelScope>(
+    () => parseLevelFromSearch(window.location.search) ?? loadLevelScope(),
+  );
 
   const [profile, setProfile] = useState<StudentProfile | null>(() => loadStudentProfile());
   const [records, setRecords] = useState<PracticeRecord[]>(() => loadRecords());
@@ -109,9 +118,26 @@ export default function App() {
     return list;
   }, [customQuestions]);
 
+  const scopedQuestions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Question[] = [];
+    for (const q of [...customQuestions, ...filterByLevelScope(BUILTIN_QUESTIONS, levelScope)]) {
+      if (!seen.has(q.id)) {
+        seen.add(q.id);
+        list.push(q);
+      }
+    }
+    return list;
+  }, [customQuestions, levelScope]);
+
+  const handleChangeLevel = (next: LevelScope) => {
+    setLevelScope(next);
+    saveLevelScope(next);
+  };
+
   const stats = useMemo(
-    () => computeDashboardStats(records, wrongBook, allQuestions),
-    [records, wrongBook, allQuestions],
+    () => computeDashboardStats(records, wrongBook, scopedQuestions),
+    [records, wrongBook, scopedQuestions],
   );
 
   // 榮譽牆只顯示自己班的；還沒加入班級的訪客看不到任何人的榮譽牆
@@ -163,15 +189,27 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
 
-  // 開頁檢查是否為班級連結／老師派任務連結、載入雲端校本題庫 & 排乾離線重送佇列
+  // 開頁檢查是否為班級連結／老師派任務連結、組別網址參數、載入雲端校本題庫 & 排乾離線重送佇列
   useEffect(() => {
+    const urlLevel = parseLevelFromSearch(window.location.search);
+    if (urlLevel) {
+      setLevelScope(urlLevel);
+      saveLevelScope(urlLevel);
+    }
+
     const task = parseTaskFromSearch(window.location.search);
-    const taskKey = task ? toCurrentCategory([task.title, task.category, task.type, task.count].join('|')) : '';
+    const taskKey = task
+      ? toCurrentCategory([task.title, task.category, task.type, task.count, task.level ?? ''].join('|'))
+      : '';
     const unfinished = loadResumable(profile?.studentId ?? '', allQuestions);
     if (unfinished && (!task || unfinished.taskKey === taskKey)) {
       // 上次做到一半（例如不小心重新整理），直接帶到可以接著做的地方，同一個任務也不重新出題
       setActiveTab('practice');
     } else if (task) {
+      if (task.level) {
+        setLevelScope(task.level);
+        saveLevelScope(task.level);
+      }
       setPracticePreset({
         mode: 'quick',
         category: task.category,
@@ -179,6 +217,7 @@ export default function App() {
         count: task.count,
         title: task.title || '老師指定練習任務',
         taskKey,
+        level: task.level,
       });
       setActiveTab('practice');
     }
@@ -377,17 +416,17 @@ export default function App() {
                 <div className="flex items-center gap-4">
                   <img
                     src="./icon-192.png"
-                    alt="國小國語字音字形訓練平台"
+                    alt="國語字音字形訓練平台（國小・國中語文競賽）"
                     width={64}
                     height={64}
                     className="w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 rounded-2xl shadow-lg border-2 border-white/25 bg-white shrink-0"
                   />
                   <div>
                     <h1 className="text-lg sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-snug">
-                      國小國語字音字形訓練平台
+                      國語字音字形訓練平台（國小・國中語文競賽）
                     </h1>
                     <p className="text-xs sm:text-sm lg:text-base text-slate-200 mt-0.5">
-                      高年級語文競賽培訓道場｜審訂題庫・艾賓浩斯錯字本・正式 200 題模擬卷
+                      國小・國中語文競賽培訓道場｜審訂題庫・艾賓浩斯錯字本・正式 200 題模擬卷
                     </p>
                   </div>
                 </div>
@@ -452,9 +491,16 @@ export default function App() {
 
             {/* 主內容 */}
             <main className="flex-1 site-container py-6 lg:py-8">
+              <LevelSwitcher
+                value={levelScope}
+                elementaryCount={ELEMENTARY_QUESTIONS.length}
+                juniorCount={JUNIOR_QUESTIONS.length}
+                onChange={handleChangeLevel}
+              />
               <Suspense fallback={pageLoading}>
                 {activeTab === 'dashboard' && (
                   <DashboardTab
+                    levelScope={levelScope}
                     stats={stats}
                     leaderboard={leaderboard}
                     wallClassName={wallClassName}
@@ -481,6 +527,8 @@ export default function App() {
 
                 {activeTab === 'practice' && (
                   <PracticeTab
+                    levelScope={levelScope}
+                    scopedQuestions={scopedQuestions}
                     allQuestions={allQuestions}
                     ownerId={profile?.studentId ?? ''}
                     wrongBook={wrongBook}
@@ -515,6 +563,8 @@ export default function App() {
 
                 {activeTab === 'print' && (
                   <PrintCenterTab
+                    levelScope={levelScope}
+                    scopedQuestions={scopedQuestions}
                     allQuestions={allQuestions}
                     wrongBook={wrongBook}
                     studentLabel={studentLabel}

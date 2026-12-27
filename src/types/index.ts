@@ -1,5 +1,11 @@
 export type QuestionType = 'sound' | 'shape';
 
+/** 題目所屬學程組別（未填或舊校本題預設視為國小組） */
+export type GradeLevel = 'elementary' | 'junior';
+
+/** 使用者目前切換的訓練組別範圍 */
+export type LevelScope = 'elementary' | 'junior' | 'all';
+
 export type QuestionCategory =
   | '破音多音字'
   | '日常易誤讀'
@@ -12,6 +18,7 @@ export type QuestionCategory =
 export interface Question {
   id: string;
   type: QuestionType;
+  level?: GradeLevel;
   category: QuestionCategory;
   difficulty: 1 | 2 | 3;
   phrase: string;

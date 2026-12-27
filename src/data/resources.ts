@@ -139,6 +139,15 @@ export const PRACTICE_SITES: ExternalResource[] = [
     tags: ['原卷PDF', '100-114年', '紙本衝刺'],
     badge: '考古挖寶',
   },
+  {
+    id: 'google-junior-archive-search',
+    title: '全國語文競賽「國中學生組」歷屆字音字形考古題快速檢索',
+    org: '全國各縣市與國中公開資源',
+    url: 'https://www.google.com/search?q=%E5%85%A8%E5%9C%8B%E8%AA%9E%E6%96%87%E7%AB%B6%E8%B3%BD+%E5%9C%8B%E4%B8%AD%E7%B5%84+%E5%9C%8B%E8%AA%9E%E5%AD%97%E9%9F%B3%E5%AD%97%E5%BD%A2+%E8%80%83%E5%8F%A4%E9%A1%8C+pdf',
+    description: '搭配本站「國中組」400 題與直書模擬卷使用，快速檢索各縣市國中學生組歷屆試題與標準解答 PDF',
+    tags: ['國中組', '歷屆試題', '紙本衝刺'],
+    badge: '國中必查',
+  },
 ];
 
 export const DEDUCTION_TRAPS: DeductionTrap[] = [

@@ -1,5 +1,6 @@
-import type { ClassInfo, PracticeRecord, Question, StudentProfile, WrongWordEntry } from '../types';
+import type { ClassInfo, LevelScope, PracticeRecord, Question, StudentProfile, WrongWordEntry } from '../types';
 import { withCurrentCategory } from './category';
+import { isLevelScope } from './level';
 
 const KEYS = {
   records: 'phonics_records_v1',
@@ -14,6 +15,7 @@ const KEYS = {
   activeClass: 'phonics_class_v1',
   teacherClass: 'phonics_teacher_class_v1',
   dataOwner: 'phonics_data_owner_v1',
+  levelScope: 'phonics_level_scope_v1',
 } as const;
 
 // 預設 GAS /exec 網址（部署完成後自動填入）
@@ -185,4 +187,13 @@ export function saveAiTip(questionId: string, tip: string): Record<string, strin
   const next = { ...prev, [questionId]: tip };
   safeWrite(KEYS.aiTipsCache, next);
   return next;
+}
+
+export function loadLevelScope(): LevelScope {
+  const raw = safeRead<string>(KEYS.levelScope, 'elementary');
+  return isLevelScope(raw) ? raw : 'elementary';
+}
+
+export function saveLevelScope(scope: LevelScope): void {
+  safeWrite(KEYS.levelScope, scope);
 }

@@ -1,4 +1,4 @@
-import type { StudentProfile } from '../types';
+import type { LevelScope, StudentProfile } from '../types';
 
 /** 石門國小的保留代碼，對應沒有前綴的既有學號（與 gas/Code.gs 的 HOME_CLASS_ID 相同） */
 export const HOME_CLASS_ID = 'smes';
@@ -14,11 +14,14 @@ export function extractClassId(input: string): string | null {
   return id === HOME_CLASS_ID || CLASS_ID.test(id) ? id : null;
 }
 
-export function buildClassUrl(baseUrl: string, classId: string): string {
+export function buildClassUrl(baseUrl: string, classId: string, level?: LevelScope): string {
   const url = new URL(baseUrl);
   url.search = '';
   url.hash = '';
   url.searchParams.set('class', classId);
+  if (level && level !== 'elementary') {
+    url.searchParams.set('level', level);
+  }
   return url.toString();
 }
 

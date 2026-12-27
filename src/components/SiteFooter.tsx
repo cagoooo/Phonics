@@ -27,17 +27,17 @@ export function SiteFooter({ onNavigate, totalQuestions }: SiteFooterProps) {
           <div className="lg:col-span-4 flex items-start gap-3.5">
             <img
               src="./icon-192.png"
-              alt="國小國語字音字形訓練平台圖示"
+              alt="國語字音字形訓練平台（國小・國中語文競賽）圖示"
               width={48}
               height={48}
               className="w-12 h-12 rounded-xl shadow-md border border-[#d6c9b2] shrink-0 bg-white"
             />
             <div>
               <strong className="block text-base font-extrabold text-[#1e3a5f]">
-                國小國語字音字形訓練平台
+                國語字音字形訓練平台（國小・國中語文競賽）
               </strong>
               <span className="block text-sm text-slate-700 mt-1 leading-relaxed">
-                專為國小高年級選手與指導老師打造的全方位培訓道場，現已收錄 {totalQuestions} 題審訂精選題庫
+                專為國小高年級與國中語文競賽選手及指導老師打造的全方位培訓道場，現已收錄 {totalQuestions} 題審訂精選題庫
               </span>
             </div>
           </div>

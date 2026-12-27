@@ -63,7 +63,7 @@ export function StudentAuthModal({
     e.preventDefault();
     setError('');
     if (!/^\d{1,4}$/.test(classNo.trim())) {
-      setError('班級請輸入數字（例如 501、602，測試請輸入 0）');
+      setError('班級請輸入數字（例如 501、602、701、802，測試請輸入 0）');
       return;
     }
     if (!/^\d{1,2}$/.test(seatNo.trim())) {
@@ -244,14 +244,14 @@ export function StudentAuthModal({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">班級（如 501）</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">班級（如 501、701）</label>
                 <input
                   type="text"
                   inputMode="numeric"
                   value={classNo}
                   onChange={(e) => setClassNo(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-sm focus:outline-none focus:border-[#1e3a5f]"
-                  placeholder="501"
+                  placeholder="501 / 701"
                   required
                 />
               </div>
