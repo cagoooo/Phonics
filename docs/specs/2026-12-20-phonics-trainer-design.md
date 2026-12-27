@@ -221,6 +221,8 @@ export interface PracticeRecord {
 ```
 
 ### 4.2 GAS 後端端點規格（`gas/Code.gs`）
+> v1.3.0 起新增班級區隔（`classId`）、`createClass` 與 `getClassInfo`，見 [班級專屬連結設計規格](2026-12-27-class-link-design.md)
+
 所有寫入與查詢皆透過 `POST /exec`（`Content-Type: text/plain;charset=utf-8`）傳送 `{ action, payload }`：
 - `ping`（`doGet` 亦支援唯讀健康檢查）：回傳 `{ ok: true, version, customQuestionCount }`（絕不回傳個資）。
 - `studentAuth`：輸入 `{ classNo, seatNo, pinHash, nickname? }`；若帳號不存在則建立並回傳雲端現有紀錄＋錯題＋校本題庫；若已存在則比對 `pinHash`，錯誤回 `INVALID_PIN`。班級為 `0` 時自動寫入 `測試紀錄` 分頁不汙染正式名單。

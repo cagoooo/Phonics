@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Cloud, CloudOff, RefreshCw } from 'lucide-react';
 import type {
+  ClassInfo,
   PracticeMode,
   PracticeRecord,
   PrintJobConfig,
@@ -12,15 +13,21 @@ import type {
   WrongWordEntry,
 } from './types';
 import { BUILTIN_QUESTIONS } from './data/questions';
+import { classIdOf, extractClassId, HOME_CLASS_ID, HOME_CLASS_NAME, seatLabel } from './lib/classLink';
 import { parseTaskFromSearch } from './lib/taskLink';
 import { computeDashboardStats } from './lib/scoring';
 import { mergeWrongBooks, recordCorrectReview, recordWrongAttempt } from './lib/srs';
 import {
+  loadActiveClass,
   loadCustomQuestions,
+  loadDataOwner,
   loadRecords,
   loadStudentProfile,
   loadWrongBook,
+  ownerKey,
+  saveActiveClass,
   saveCustomQuestions,
+  saveDataOwner,
   saveRecords,
   saveStudentProfile,
   saveWrongBook,
@@ -29,6 +36,7 @@ import {
   drainRetryQueue,
   fetchCloudCustomQuestions,
   fetchWeeklyLeaderboard,
+  getClassInfo,
   syncStudentData,
 } from './lib/gasClient';
 import { DashboardTab } from './components/DashboardTab';
@@ -47,7 +55,7 @@ type MainTab = 'dashboard' | 'practice' | 'wrong' | 'print' | 'resources' | 'ban
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<MainTab>('dashboard');
-  const [showTeacherRoom, setShowTeacherRoom] = useState(false);
+  const [teacherRoom, setTeacherRoom] = useState<'enter' | 'create' | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [practicePreset, setPracticePreset] = useState<{
     mode?: PracticeMode;
@@ -62,6 +70,8 @@ export default function App() {
   const [records, setRecords] = useState<PracticeRecord[]>(() => loadRecords());
   const [wrongBook, setWrongBook] = useState<WrongWordEntry[]>(() => loadWrongBook());
   const [customQuestions, setCustomQuestions] = useState<Question[]>(() => loadCustomQuestions());
+  const [activeClass, setActiveClass] = useState<ClassInfo | null>(() => loadActiveClass());
+  const [pendingClassLink, setPendingClassLink] = useState('');
   const [syncState, setSyncState] = useState<'local' | 'synced' | 'syncing' | 'queued'>(() =>
     loadStudentProfile() ? 'synced' : 'local',
   );
@@ -84,7 +94,46 @@ export default function App() {
     [records, wrongBook, allQuestions],
   );
 
-  // 開頁檢查是否為老師派任務連結、載入雲端校本題庫／本週努力榜 & 排乾離線重送佇列
+  // 榮譽牆只顯示自己班的；還沒加入班級的訪客看不到任何人的榮譽牆
+  const wallClassId = profile ? classIdOf(profile) : (activeClass?.classId ?? '');
+  const wallClassName = !wallClassId
+    ? null
+    : wallClassId === activeClass?.classId
+      ? activeClass.className
+      : wallClassId === HOME_CLASS_ID
+        ? HOME_CLASS_NAME
+        : '我們班';
+
+  useEffect(() => {
+    let stale = false;
+    setLeaderboard([]);
+    if (wallClassId) {
+      void fetchWeeklyLeaderboard(wallClassId).then((entries) => {
+        if (!stale) setLeaderboard(entries);
+      });
+    }
+    return () => {
+      stale = true;
+    };
+  }, [wallClassId]);
+
+  const logout = () => {
+    if (profile) saveDataOwner(profile);
+    setProfile(null);
+    saveStudentProfile(null);
+    setSyncState('local');
+  };
+
+  const joinClass = (info: ClassInfo) => {
+    setActiveClass(info);
+    saveActiveClass(info);
+    setPendingClassLink('');
+    if (profile && classIdOf(profile) === info.classId) return;
+    if (profile) logout();
+    setAuthOpen(true);
+  };
+
+  // 開頁檢查是否為班級連結／老師派任務連結、載入雲端校本題庫 & 排乾離線重送佇列
   useEffect(() => {
     const task = parseTaskFromSearch(window.location.search);
     if (task) {
@@ -98,9 +147,20 @@ export default function App() {
       setActiveTab('practice');
     }
 
-    void fetchWeeklyLeaderboard().then((entries) => {
-      if (entries.length > 0) setLeaderboard(entries);
-    });
+    const here = new URL(window.location.href);
+    if (here.searchParams.has('class')) {
+      const link = `?class=${here.searchParams.get('class')}`;
+      const linkClassId = extractClassId(link);
+      // 用過就從網址拿掉，避免離開班級後重新整理又被加回去
+      here.searchParams.delete('class');
+      window.history.replaceState(null, '', here);
+      const failed = () => {
+        setPendingClassLink(link);
+        setAuthOpen(true);
+      };
+      if (linkClassId) void getClassInfo(linkClassId).then(joinClass, failed);
+      else failed();
+    }
 
     void fetchCloudCustomQuestions().then((cloudQs) => {
       if (cloudQs.length > 0) {
@@ -135,7 +195,7 @@ export default function App() {
     const res = await syncStudentData(prof, nextRecords, nextWrong);
     setSyncState(res.ok ? 'synced' : res.queued ? 'queued' : 'local');
     if (res.ok) {
-      void fetchWeeklyLeaderboard().then((entries) => {
+      void fetchWeeklyLeaderboard(classIdOf(prof)).then((entries) => {
         if (entries.length > 0) setLeaderboard(entries);
       });
     }
@@ -182,13 +242,20 @@ export default function App() {
     wrongBook: WrongWordEntry[];
     customQuestions: Question[];
   }) => {
+    // 共用電腦換人登入時，本機留下的是前一位的紀錄，不能併進新帳號
+    const owner = loadDataOwner();
+    const isSamePerson = !owner || owner === ownerKey(payload.profile);
+    const localRecords = isSamePerson ? records : [];
+    const localWrong = isSamePerson ? wrongBook : [];
+    saveDataOwner(payload.profile);
+
     // 合併本機與雲端紀錄（依 recordId 去重）
     const recMap = new Map<string, PracticeRecord>();
-    [...payload.records, ...records].forEach((r) => recMap.set(r.recordId, r));
+    [...payload.records, ...localRecords].forEach((r) => recMap.set(r.recordId, r));
     const mergedRecords = Array.from(recMap.values()).sort(
       (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
     );
-    const mergedWrong = mergeWrongBooks(wrongBook, payload.wrongBook);
+    const mergedWrong = mergeWrongBooks(localWrong, payload.wrongBook);
 
     setProfile(payload.profile);
     saveStudentProfile(payload.profile);
@@ -239,7 +306,7 @@ export default function App() {
     { key: 'bank', label: '🗂️ 題庫管理' },
   ];
 
-  const studentLabel = profile ? `${profile.nickname}（${profile.studentId}）` : '';
+  const studentLabel = profile ? `${profile.nickname}（${seatLabel(profile)}）` : '';
 
   return (
     <>
@@ -247,10 +314,11 @@ export default function App() {
       <PrintableReport job={printJob} />
 
       <div className="screen-app-shell min-h-screen flex flex-col">
-        {showTeacherRoom ? (
+        {teacherRoom ? (
           <TeacherWarRoom
             allQuestions={allQuestions}
-            onBackHome={() => setShowTeacherRoom(false)}
+            initialMode={teacherRoom}
+            onBackHome={() => setTeacherRoom(null)}
             onTriggerPrint={handleTriggerPrint}
             onCloudQuestionAdded={() => void handleSyncCloudBank()}
           />
@@ -346,6 +414,8 @@ export default function App() {
                 <DashboardTab
                   stats={stats}
                   leaderboard={leaderboard}
+                  wallClassName={wallClassName}
+                  onOpenTeacher={() => setTeacherRoom('create')}
                   onStartQuick={(category) => {
                     setPracticePreset({ mode: 'quick', category });
                     setActiveTab('practice');
@@ -442,7 +512,7 @@ export default function App() {
               totalQuestions={allQuestions.length}
               onNavigate={(target) => {
                 if (target === 'teacher') {
-                  setShowTeacherRoom(true);
+                  setTeacherRoom('enter');
                 } else {
                   setActiveTab(target);
                 }
@@ -453,7 +523,7 @@ export default function App() {
             {/* 前台左下角低調隱藏教師戰情室入口（符合 admin-route-back-to-home） */}
             <button
               type="button"
-              onClick={() => setShowTeacherRoom(true)}
+              onClick={() => setTeacherRoom('enter')}
               className="hidden-admin-btn no-print"
               title="教師培訓戰情室"
               aria-label="教師培訓戰情室"
@@ -467,12 +537,19 @@ export default function App() {
           open={authOpen}
           onClose={() => setAuthOpen(false)}
           currentProfile={profile}
-          onAuthenticated={handleAuthenticated}
-          onLogout={() => {
-            setProfile(null);
-            saveStudentProfile(null);
-            setSyncState('local');
+          activeClass={activeClass}
+          pendingClassLink={pendingClassLink}
+          onJoinClass={joinClass}
+          onLeaveClass={() => {
+            setActiveClass(null);
+            saveActiveClass(null);
           }}
+          onOpenTeacher={() => {
+            setAuthOpen(false);
+            setTeacherRoom('create');
+          }}
+          onAuthenticated={handleAuthenticated}
+          onLogout={logout}
         />
 
         <SwUpdateBanner />

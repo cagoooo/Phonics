@@ -1,4 +1,4 @@
-import type { PracticeRecord, Question, StudentProfile, WrongWordEntry } from '../types';
+import type { ClassInfo, PracticeRecord, Question, StudentProfile, WrongWordEntry } from '../types';
 
 const KEYS = {
   records: 'phonics_records_v1',
@@ -10,6 +10,9 @@ const KEYS = {
   gasUrl: 'phonics_gas_url_v1',
   soundOn: 'phonics_sound_on_v1',
   aiTipsCache: 'phonics_ai_tips_cache_v1',
+  activeClass: 'phonics_class_v1',
+  teacherClass: 'phonics_teacher_class_v1',
+  dataOwner: 'phonics_data_owner_v1',
 } as const;
 
 // 預設 GAS /exec 網址（部署完成後自動填入）
@@ -65,6 +68,37 @@ export function saveStudentProfile(profile: StudentProfile | null): void {
   safeWrite(KEYS.profile, profile);
 }
 
+/** 學生透過班級連結加入的班級 */
+export function loadActiveClass(): ClassInfo | null {
+  return safeRead<ClassInfo | null>(KEYS.activeClass, null);
+}
+
+export function saveActiveClass(info: ClassInfo | null): void {
+  safeWrite(KEYS.activeClass, info);
+}
+
+/** 老師上次進入戰情室的班級，下次免再貼連結 */
+export function loadTeacherClass(): ClassInfo | null {
+  return safeRead<ClassInfo | null>(KEYS.teacherClass, null);
+}
+
+export function saveTeacherClass(info: ClassInfo): void {
+  safeWrite(KEYS.teacherClass, info);
+}
+
+/** 這台電腦上的本機紀錄屬於誰：共用電腦換人登入時，避免把前一位的紀錄併進新帳號 */
+export function ownerKey(p: StudentProfile): string {
+  return `${p.classNo}-${p.seatNo}-${p.pinHash}`;
+}
+
+export function loadDataOwner(): string {
+  return safeRead<string>(KEYS.dataOwner, '');
+}
+
+export function saveDataOwner(p: StudentProfile): void {
+  safeWrite(KEYS.dataOwner, ownerKey(p));
+}
+
 export function loadCustomQuestions(): Question[] {
   return safeRead<Question[]>(KEYS.customQuestions, []);
 }
@@ -75,6 +109,7 @@ export function saveCustomQuestions(questions: Question[]): void {
 
 export interface PendingSyncItem {
   id: string;
+  studentId?: string;
   createdAt: string;
   records: PracticeRecord[];
   wrongBook: WrongWordEntry[];
