@@ -199,10 +199,11 @@ export default function App() {
     }
     setSyncState('syncing');
     const res = await syncStudentData(prof, nextRecords, nextWrong);
-    setSyncState(res.ok ? 'synced' : res.queued ? 'queued' : 'local');
-    // 等待期間可能已經換人登入，只有還是同一個人時才請他重新登入
+    // 忙線重試期間可能已經換人登入，或同一個人又同步了一次，這次的結果就不用顯示
     const current = loadStudentProfile();
-    if (res.pinChanged && current?.studentId === prof.studentId && current.pinHash === prof.pinHash) {
+    if (res.superseded || current?.studentId !== prof.studentId) return;
+    setSyncState(res.ok ? 'synced' : res.queued ? 'queued' : 'local');
+    if (res.pinChanged && current.pinHash === prof.pinHash) {
       logout();
       setAuthNotice('你的通關碼已經變更，請用新的通關碼重新登入，這台裝置上的練習都還在，登入後會自動上傳');
       setAuthOpen(true);

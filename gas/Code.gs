@@ -3,7 +3,7 @@
  * 使用 clasp -u school 部署，綁定 Google 試算表。
  */
 
-var GAS_VERSION = '1.4.0';
+var GAS_VERSION = '1.5.0';
 
 var SHEET_STUDENTS = '學生名冊';
 var SHEET_RECORDS = '練習紀錄';
@@ -112,6 +112,49 @@ function doPost(e) {
   }
 }
 
+/**
+ * 需要排隊的動作放在 fn 裡，全站共用同一個隊伍，所以只放「不能同時做」的部分，其他先在外面做完。
+ * 排不到就回報 BUSY（此時什麼都還沒寫入，前端會自動重試）。
+ * 前後都要 flush：排到時才看得到別人剛寫入的資料，離開前要把自己的寫完。
+ */
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(8000)) throw new Error('BUSY'); // 前端 15 秒就會放棄，要在那之前回報
+  try {
+    SpreadsheetApp.flush();
+    var result = fn();
+    SpreadsheetApp.flush();
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 從第 fromRow 列讀到最後一列，逐列交給 visit(row, rowNum)，回傳下一個還沒讀的列號 */
+function eachRow_(sh, fromRow, width, visit) {
+  var lastRow = sh.getLastRow();
+  if (lastRow < fromRow) return fromRow;
+  sh.getRange(fromRow, 1, lastRow - fromRow + 1, width).getValues().forEach(function (row, i) {
+    visit(row, fromRow + i);
+  });
+  return lastRow + 1;
+}
+
+/**
+ * 在最後面加上多列，要在 withLock_ 裡使用。
+ * 第一列用 appendRow，位置由 Google 決定；寫完再讀最後一列就一定是新的，其餘才整批寫，不會蓋到別人的列。
+ */
+function appendRows_(sh, rows) {
+  if (rows.length === 0) return;
+  sh.appendRow(rows[0]);
+  var rest = rows.slice(1);
+  if (rest.length === 0) return;
+  var lastRow = sh.getLastRow();
+  var missing = lastRow + rest.length - sh.getMaxRows();
+  if (missing > 0) sh.insertRowsAfter(sh.getMaxRows(), missing);
+  sh.getRange(lastRow + 1, 1, rest.length, rest[0].length).setValues(rest);
+}
+
 function sha256Hex_(text) {
   var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8);
   return bytes
@@ -154,18 +197,26 @@ function studentPinFailKey_(studentId) {
 function verifyStudentPin_(studentRow, providedHash) {
   var cache = CacheService.getScriptCache();
   var failKey = studentPinFailKey_(studentRow[0]);
-  var wrongHashes = JSON.parse(cache.get(failKey) || '[]');
-  if (wrongHashes.length >= MAX_STUDENT_PIN_FAILS) throw new Error('TOO_MANY_ATTEMPTS');
+  var readWrongHashes = function () {
+    return JSON.parse(cache.get(failKey) || '[]');
+  };
+  var known = readWrongHashes();
+  if (known.length >= MAX_STUDENT_PIN_FAILS) throw new Error('TOO_MANY_ATTEMPTS');
 
-  if (String(studentRow[4]) !== providedHash) {
-    var wrong = providedHash.slice(0, 64);
-    if (wrongHashes.indexOf(wrong) < 0) {
-      wrongHashes.push(wrong);
-      cache.put(failKey, JSON.stringify(wrongHashes), 600);
-    }
-    throw new Error('INVALID_PIN');
+  if (String(studentRow[4]) === providedHash) {
+    if (known.length > 0) cache.remove(failKey);
+    return;
   }
-  cache.remove(failKey);
+
+  // 只有輸錯的人需要排隊，次數才不會因為同時送出而漏算
+  withLock_(function () {
+    var wrongHashes = readWrongHashes();
+    var wrong = providedHash.slice(0, 64);
+    if (wrongHashes.indexOf(wrong) >= 0) return;
+    wrongHashes.push(wrong);
+    cache.put(failKey, JSON.stringify(wrongHashes), 600);
+  });
+  throw new Error('INVALID_PIN');
 }
 
 /** 學生忘記通關碼時由老師重設：只改通關碼那一格，練習紀錄不動 */
@@ -174,18 +225,14 @@ function handleResetStudentPin_(cls, p) {
   if (!/^[0-9a-f]{64}$/.test(newPinHash)) throw new Error('INVALID_NEW_PIN');
   var studentId = buildStudentId_(cls, String(p.classNo || '').trim(), String(p.seatNo || '').trim());
 
-  var lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
+  return withLock_(function () {
     var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_STUDENTS);
     var found = findStudentRow_(sh, studentId);
     if (!found) throw new Error('STUDENT_NOT_FOUND');
     sh.getRange(found.rowNum, 5).setValue(newPinHash);
     CacheService.getScriptCache().remove(studentPinFailKey_(studentId));
     return { reset: true };
-  } finally {
-    lock.releaseLock();
-  }
+  });
 }
 
 // ==================== 班級專屬連結 ====================
@@ -261,9 +308,7 @@ function handleCreateClass_(p) {
   if (!className) throw new Error('INVALID_CLASS_NAME');
   if (!/^[0-9a-f]{64}$/.test(teacherPinHash)) throw new Error('INVALID_TEACHER_PIN');
 
-  var lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
+  return withLock_(function () {
     var cache = CacheService.getScriptCache();
     var recent = Number(cache.get('createClassCount')) || 0;
     if (recent >= MAX_CLASSES_PER_HOUR) throw new Error('TOO_MANY_ATTEMPTS');
@@ -275,9 +320,7 @@ function handleCreateClass_(p) {
       classId, className, classPinHash_(classId, teacherPinHash), new Date().toISOString(), 'TRUE',
     ]));
     return { classId: classId, className: className };
-  } finally {
-    lock.releaseLock();
-  }
+  });
 }
 
 function ensureSheetsReady_() {
@@ -357,70 +400,69 @@ function getEnabledCustomQuestions_() {
   return out;
 }
 
-function findStudentRow_(sh, studentId) {
-  var lastRow = sh.getLastRow();
-  if (lastRow < 2) return null;
-  var rows = sh.getRange(2, 1, lastRow - 1, 7).getValues();
-  for (var i = 0; i < rows.length; i++) {
-    if (String(rows[i][0]) === String(studentId)) {
-      return { rowNum: i + 2, values: rows[i] };
-    }
-  }
-  return null;
+/** fromRow：從哪一列開始找，省略代表整份名冊 */
+function findStudentRow_(sh, studentId, fromRow) {
+  var found = null;
+  eachRow_(sh, fromRow || 2, 7, function (row, rowNum) {
+    if (!found && String(row[0]) === studentId) found = { rowNum: rowNum, values: row };
+  });
+  return found;
 }
 
 function handleStudentAuth_(p) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
-    var cls = resolveClass_(p.classId);
-    var classNo = String(p.classNo || '').trim();
-    var seatNo = String(p.seatNo || '').trim();
-    var studentId = buildStudentId_(cls, classNo, seatNo);
-    var nickname = String(p.nickname || (classNo + '-' + seatNo)).trim().slice(0, 16);
-    var pinHash = String(p.pinHash || '').trim();
-    if (!pinHash) throw new Error('MISSING_CREDENTIALS');
+  var cls = resolveClass_(p.classId);
+  var classNo = String(p.classNo || '').trim();
+  var seatNo = String(p.seatNo || '').trim();
+  var studentId = buildStudentId_(cls, classNo, seatNo);
+  var nickname = String(p.nickname || (classNo + '-' + seatNo)).trim().slice(0, 16);
+  var pinHash = String(p.pinHash || '').trim();
+  if (!pinHash) throw new Error('MISSING_CREDENTIALS');
 
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (classNo === '0') {
-      ss.getSheetByName(SHEET_TEST_LOGS).appendRow(safeRow_([
-        new Date().toISOString(), studentId, 'studentAuth', nickname,
-      ]));
-      return {
-        nickname: nickname,
-        records: [],
-        wrongBook: [],
-        customQuestions: getEnabledCustomQuestions_(),
-        isNew: true,
-      };
-    }
-
-    var sh = ss.getSheetByName(SHEET_STUDENTS);
-    var found = findStudentRow_(sh, studentId);
-    var nowIso = new Date().toISOString();
-    var isNew = false;
-
-    if (!found) {
-      // 沒有班級連結就只能登入既有帳號，避免別校學生混進石門名冊
-      if (!cls.explicit) throw new Error('CLASS_LINK_REQUIRED');
-      sh.appendRow(safeRow_([studentId, classNo, seatNo, nickname, pinHash, nowIso, nowIso]));
-      isNew = true;
-    } else {
-      verifyStudentPin_(found.values, pinHash);
-      nickname = String(found.values[3] || nickname);
-      sh.getRange(found.rowNum, 7).setValue(nowIso);
-    }
-
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var nowIso = new Date().toISOString();
+  if (classNo === '0') {
+    withLock_(function () {
+      ss.getSheetByName(SHEET_TEST_LOGS).appendRow(safeRow_([nowIso, studentId, 'studentAuth', nickname]));
+    });
     return {
       nickname: nickname,
-      records: getRecordsForStudent_(ss, studentId),
-      wrongBook: getWrongsForStudent_(ss, studentId),
+      records: [],
+      wrongBook: [],
       customQuestions: getEnabledCustomQuestions_(),
-      isNew: isNew,
+      isNew: true,
     };
-  } finally {
-    lock.releaseLock();
   }
+
+  var sh = ss.getSheetByName(SHEET_STUDENTS);
+  var nextRow = Math.max(sh.getLastRow(), 1) + 1;
+  var found = findStudentRow_(sh, studentId);
+  var isNew = false;
+
+  if (!found) {
+    // 沒有班級連結就只能登入既有帳號，避免別校學生混進石門名冊
+    if (!cls.explicit) throw new Error('CLASS_LINK_REQUIRED');
+    found = withLock_(function () {
+      // 排隊期間可能已經由另一台裝置建立，只需再看新增的列
+      var justAdded = findStudentRow_(sh, studentId, nextRow);
+      if (!justAdded) sh.appendRow(safeRow_([studentId, classNo, seatNo, nickname, pinHash, nowIso, nowIso]));
+      return justAdded;
+    });
+    isNew = !found;
+  }
+  if (found) {
+    verifyStudentPin_(found.values, pinHash);
+    nickname = String(found.values[3] || nickname);
+  }
+
+  var result = {
+    nickname: nickname,
+    records: isNew ? [] : getRecordsForStudent_(ss, studentId),
+    wrongBook: isNew ? [] : getWrongsForStudent_(ss, studentId),
+    customQuestions: getEnabledCustomQuestions_(),
+    isNew: isNew,
+  };
+  if (found) sh.getRange(found.rowNum, 7).setValue(nowIso);
+  return result;
 }
 
 function getRecordsForStudent_(ss, studentId) {
@@ -471,100 +513,108 @@ function getWrongsForStudent_(ss, studentId) {
 }
 
 function handleSyncStudentData_(p) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
-    var classNo = String(p.classNo || '').trim();
-    var studentId = buildStudentId_(resolveClass_(p.classId), classNo, String(p.seatNo || '').trim());
-    var pinHash = String(p.pinHash || '').trim();
-    var records = Array.isArray(p.records) ? p.records : [];
-    var wrongBook = Array.isArray(p.wrongBook) ? p.wrongBook : [];
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var classNo = String(p.classNo || '').trim();
+  var studentId = buildStudentId_(resolveClass_(p.classId), classNo, String(p.seatNo || '').trim());
+  var pinHash = String(p.pinHash || '').trim();
+  var records = Array.isArray(p.records) ? p.records : [];
+  var wrongBook = Array.isArray(p.wrongBook) ? p.wrongBook : [];
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    if (classNo === '0') {
+  if (classNo === '0') {
+    withLock_(function () {
       ss.getSheetByName(SHEET_TEST_LOGS).appendRow([
         new Date().toISOString(),
         studentId,
         'syncStudentData',
         'records=' + records.length + ', wrongs=' + wrongBook.length,
       ]);
-      return { synced: true, testMode: true };
-    }
-
-    var stuSheet = ss.getSheetByName(SHEET_STUDENTS);
-    var found = findStudentRow_(stuSheet, studentId);
-    if (!found) throw new Error('INVALID_PIN');
-    verifyStudentPin_(found.values, pinHash);
-    stuSheet.getRange(found.rowNum, 7).setValue(new Date().toISOString());
-
-    // 寫入新練習紀錄（依 recordId 去重）
-    var recSheet = ss.getSheetByName(SHEET_RECORDS);
-    var existingIds = {};
-    if (recSheet.getLastRow() >= 2) {
-      var idCol = recSheet.getRange(2, 1, recSheet.getLastRow() - 1, 1).getValues();
-      for (var i = 0; i < idCol.length; i++) existingIds[String(idCol[i][0])] = true;
-    }
-    var toAppend = [];
-    for (var j = 0; j < records.length; j++) {
-      var rec = records[j];
-      if (!rec.recordId || existingIds[String(rec.recordId)]) continue;
-      existingIds[String(rec.recordId)] = true;
-      toAppend.push(safeRow_([
-        String(rec.recordId),
-        String(rec.timestamp || new Date().toISOString()),
-        studentId,
-        String(rec.mode || 'quick'),
-        Number(rec.soundCorrect) || 0,
-        Number(rec.soundTotal) || 0,
-        Number(rec.shapeCorrect) || 0,
-        Number(rec.shapeTotal) || 0,
-        Number(rec.score) || 0,
-        Number(rec.durationSec) || 0,
-        Number(rec.speedQpm) || 0,
-        JSON.stringify(rec.wrongIds || []),
-      ]));
-    }
-    if (toAppend.length > 0) {
-      recSheet.getRange(recSheet.getLastRow() + 1, 1, toAppend.length, 12).setValues(toAppend);
-    }
-
-    // 更新該學生錯題表（upsert）
-    var wSheet = ss.getSheetByName(SHEET_WRONGS);
-    var wIndex = {};
-    if (wSheet.getLastRow() >= 2) {
-      var wRows = wSheet.getRange(2, 1, wSheet.getLastRow() - 1, 2).getValues();
-      for (var k = 0; k < wRows.length; k++) {
-        if (String(wRows[k][0]) === studentId) {
-          wIndex[String(wRows[k][1])] = k + 2;
-        }
-      }
-    }
-    var newWrongs = [];
-    for (var m = 0; m < wrongBook.length; m++) {
-      var w = wrongBook[m];
-      var rowArr = safeRow_([
-        studentId,
-        String(w.questionId),
-        Number(w.wrongCount) || 1,
-        Number(w.consecutiveCorrect) || 0,
-        String(w.nextReviewAt || ''),
-        String(w.lastWrongAt || ''),
-        String(w.status === 'mastered' ? 'mastered' : 'active'),
-      ]);
-      if (wIndex[String(w.questionId)]) {
-        wSheet.getRange(wIndex[String(w.questionId)], 1, 1, 7).setValues([rowArr]);
-      } else {
-        newWrongs.push(rowArr);
-      }
-    }
-    if (newWrongs.length > 0) {
-      wSheet.getRange(wSheet.getLastRow() + 1, 1, newWrongs.length, 7).setValues(newWrongs);
-    }
-
-    return { synced: true, addedRecords: toAppend.length };
-  } finally {
-    lock.releaseLock();
+    });
+    return { synced: true, testMode: true };
   }
+
+  var stuSheet = ss.getSheetByName(SHEET_STUDENTS);
+  var found = findStudentRow_(stuSheet, studentId);
+  if (!found) throw new Error('INVALID_PIN');
+  verifyStudentPin_(found.values, pinHash);
+
+  // 先在排隊前讀完既有資料：練習紀錄依 recordId 去重，錯題依 questionId 更新
+  var recSheet = ss.getSheetByName(SHEET_RECORDS);
+  var wSheet = ss.getSheetByName(SHEET_WRONGS);
+  var recordIds = {};
+  var wrongRows = {};
+  var addRecordId = function (row) {
+    recordIds[String(row[0])] = true;
+  };
+  var addWrongRow = function (row, rowNum) {
+    if (String(row[0]) === studentId) wrongRows[String(row[1])] = { rowNum: rowNum, values: row };
+  };
+  var isNewRecord = function (rec) {
+    return Boolean(rec.recordId) && !recordIds[String(rec.recordId)];
+  };
+  var isNewWrong = function (w) {
+    return !wrongRows[String(w.questionId)];
+  };
+  var nextRecordRow = eachRow_(recSheet, 2, 1, addRecordId);
+  var nextWrongRow = eachRow_(wSheet, 2, 7, addWrongRow);
+
+  var addedRecords = 0;
+  if (records.some(isNewRecord) || wrongBook.some(isNewWrong)) {
+    addedRecords = withLock_(function () {
+      // 只補讀排隊期間別人新增的列
+      eachRow_(recSheet, nextRecordRow, 1, addRecordId);
+      eachRow_(wSheet, nextWrongRow, 7, addWrongRow);
+      var newRecords = records.filter(function (rec) {
+        if (!isNewRecord(rec)) return false;
+        recordIds[String(rec.recordId)] = true;
+        return true;
+      });
+      appendRows_(recSheet, newRecords.map(function (rec) { return recordRow_(studentId, rec); }));
+      appendRows_(wSheet, wrongBook.filter(isNewWrong).map(function (w) { return wrongRow_(studentId, w); }));
+      return newRecords.length;
+    });
+  }
+
+  // 既有錯題只會動到這位學生自己的列，不用排隊；沒變的不重寫
+  wrongBook.forEach(function (w) {
+    var old = wrongRows[String(w.questionId)];
+    if (!old) return;
+    var row = wrongRow_(studentId, w);
+    if (row.map(String).join('|') !== old.values.map(String).join('|')) {
+      wSheet.getRange(old.rowNum, 1, 1, 7).setValues([row]);
+    }
+  });
+  stuSheet.getRange(found.rowNum, 7).setValue(new Date().toISOString());
+
+  return { synced: true, addedRecords: addedRecords };
+}
+
+function recordRow_(studentId, rec) {
+  return safeRow_([
+    String(rec.recordId),
+    String(rec.timestamp || new Date().toISOString()),
+    studentId,
+    String(rec.mode || 'quick'),
+    Number(rec.soundCorrect) || 0,
+    Number(rec.soundTotal) || 0,
+    Number(rec.shapeCorrect) || 0,
+    Number(rec.shapeTotal) || 0,
+    Number(rec.score) || 0,
+    Number(rec.durationSec) || 0,
+    Number(rec.speedQpm) || 0,
+    JSON.stringify(rec.wrongIds || []),
+  ]);
+}
+
+function wrongRow_(studentId, w) {
+  return safeRow_([
+    studentId,
+    String(w.questionId),
+    Number(w.wrongCount) || 1,
+    Number(w.consecutiveCorrect) || 0,
+    String(w.nextReviewAt || ''),
+    String(w.lastWrongAt || ''),
+    w.status === 'mastered' ? 'mastered' : 'active',
+  ]);
 }
 
 function buildTeacherDashboard_(cls) {

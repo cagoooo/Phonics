@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import type { TeacherStudentSummary } from '../types';
 import { seatLabel } from '../lib/classLink';
-import { resetStudentPin } from '../lib/gasClient';
+import { BUSY_HINT, resetStudentPin } from '../lib/gasClient';
 
 interface ResetPinDialogProps {
   student: TeacherStudentSummary;
@@ -39,7 +39,9 @@ export function ResetPinDialog({ student, classId, teacherPin, onClose }: ResetP
               ? '名冊裡找不到這位學生，請按「重新整理試算表數據」後再試'
               : msg.includes('UNKNOWN_ACTION')
                 ? '後端還沒更新到支援重設的版本，請聯絡平台管理老師'
-                : `重設沒有完成（${msg}），請再按一次`,
+                : msg === 'BUSY'
+                  ? BUSY_HINT
+                  : `重設沒有完成（${msg}），請再按一次`,
       );
     } finally {
       setLoading(false);

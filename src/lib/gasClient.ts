@@ -9,6 +9,7 @@ import type {
 } from '../types';
 import { HOME_CLASS_ID } from './classLink';
 import { toPublicNickname } from './publicNickname';
+import { mergeWrongBooks } from './srs';
 import { loadGasUrl, loadRetryQueue, saveRetryQueue } from './storage';
 
 export async function hashPin(rawPin: string, salt = 'smes-phonics-v1'): Promise<string> {
@@ -29,7 +30,46 @@ export async function hashPin(rawPin: string, salt = 'smes-phonics-v1'): Promise
   return `fb-${(h >>> 0).toString(16)}`;
 }
 
-async function postGas<T>(action: string, payload: Record<string, unknown>): Promise<T> {
+/** 自動重試後還是忙線時，給使用者看的說明 */
+export const BUSY_HINT = '現在同時使用的人比較多，請等幾秒再按一次';
+
+const MAX_TRIES = 3;
+
+/** 重複送出也不會多出資料的動作，沒拿到正常回應時可以放心重送 */
+const SAFE_TO_REPEAT = new Set([
+  'getClassInfo',
+  'studentAuth',
+  'syncStudentData',
+  'teacherDashboard',
+  'teacherResetStudentPin',
+]);
+
+/** BUSY 代表後端排不到隊、什麼都還沒寫入；其他異常可能已經寫入，只有重複送也沒關係的動作才重試 */
+function canRetry(action: string, message: string): boolean {
+  if (message === 'BUSY') return true;
+  return SAFE_TO_REPEAT.has(action) && /^(BAD_RESPONSE|HTTP_429|HTTP_5\d\d)$/.test(message);
+}
+
+/** 呼叫後端，忙線時自動再試；等待時間加上隨機，全班才不會又同時擠回來 */
+async function postGas<T>(
+  action: string,
+  payload: Record<string, unknown>,
+  opts: { onBusy?: () => void; giveUp?: () => boolean } = {},
+): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await postOnce<T>(action, payload);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (tries >= MAX_TRIES || !canRetry(action, message) || opts.giveUp?.()) throw err;
+      opts.onBusy?.();
+      await new Promise((r) => setTimeout(r, tries * (1000 + Math.random() * 2000)));
+      if (opts.giveUp?.()) throw err;
+    }
+  }
+}
+
+async function postOnce<T>(action: string, payload: Record<string, unknown>): Promise<T> {
   const url = loadGasUrl();
   if (!url) {
     throw new Error('GAS_NOT_CONFIGURED');
@@ -46,11 +86,16 @@ async function postGas<T>(action: string, payload: Record<string, unknown>): Pro
     if (!res.ok) {
       throw new Error(`HTTP_${res.status}`);
     }
-    const json = (await res.json()) as { ok: boolean; data?: T; error?: string };
+    // 同時使用的人太多時，Google 會回一頁 HTML 錯誤網頁
+    const json = (await res.json().catch((err: unknown) => {
+      throw ctrl.signal.aborted ? err : new Error('BAD_RESPONSE');
+    })) as { ok: boolean; data?: T; error?: string };
     if (!json.ok) {
       throw new Error(json.error || 'GAS_ERROR');
     }
     return json.data as T;
+  } catch (err) {
+    throw ctrl.signal.aborted ? new Error('TIMEOUT') : err;
   } finally {
     clearTimeout(timer);
   }
@@ -80,14 +125,18 @@ export async function createClass(className: string, teacherPin: string): Promis
   return postGas<ClassInfo>('createClass', { className, teacherPinHash });
 }
 
-export async function studentAuth(params: {
-  /** 空字串代表沒有班級連結，只能登入石門既有帳號 */
-  classId: string;
-  classNo: string;
-  seatNo: string;
-  pin: string;
-  nickname: string;
-}): Promise<{
+export async function studentAuth(
+  params: {
+    /** 空字串代表沒有班級連結，只能登入石門既有帳號 */
+    classId: string;
+    classNo: string;
+    seatNo: string;
+    pin: string;
+    nickname: string;
+  },
+  /** 遇到忙線、準備自動再試時呼叫 */
+  onBusy?: () => void,
+): Promise<{
   profile: StudentProfile;
   records: PracticeRecord[];
   wrongBook: WrongWordEntry[];
@@ -107,14 +156,11 @@ export async function studentAuth(params: {
     wrongBook: WrongWordEntry[];
     customQuestions: Question[];
     isNew: boolean;
-  }>('studentAuth', {
-    classId: params.classId,
-    studentId,
-    classNo,
-    seatNo,
-    nickname,
-    pinHash,
-  });
+  }>(
+    'studentAuth',
+    { classId: params.classId, studentId, classNo, seatNo, nickname, pinHash },
+    { onBusy },
+  );
 
   return {
     profile: {
@@ -132,59 +178,92 @@ export async function studentAuth(params: {
   };
 }
 
+/** 每位學生目前第幾次同步，用來判斷重試中的那份是否已經過時 */
+const syncTurns: Record<string, number> = {};
+
+function sendSync(
+  profile: StudentProfile,
+  records: PracticeRecord[],
+  wrongBook: WrongWordEntry[],
+  opts: { onBusy?: () => void; giveUp: () => boolean },
+): Promise<unknown> {
+  const { classId, studentId, classNo, seatNo, nickname, pinHash } = profile;
+  return postGas(
+    'syncStudentData',
+    { classId, studentId, classNo, seatNo, nickname, pinHash, records, wrongBook },
+    opts,
+  );
+}
+
+/** 已經送出的就不用再留著補送，否則之後會拿舊進度蓋掉新的 */
+function dropSentFromQueue(studentId: string, records: PracticeRecord[], wrongBook: WrongWordEntry[]): void {
+  const recordIds = new Set(records.map((r) => r.recordId));
+  const wrongIds = new Set(wrongBook.map((w) => w.questionId));
+  const queue = loadRetryQueue();
+  const rest = queue.filter(
+    (q) =>
+      (q.studentId && q.studentId !== studentId) ||
+      q.records.some((r) => !recordIds.has(r.recordId)) ||
+      q.wrongBook.some((w) => !wrongIds.has(w.questionId)),
+  );
+  if (rest.length < queue.length) saveRetryQueue(rest);
+}
+
 export async function syncStudentData(
   profile: StudentProfile,
   records: PracticeRecord[],
   wrongBook: WrongWordEntry[],
-): Promise<{ ok: boolean; queued: boolean; pinChanged?: boolean }> {
+): Promise<{
+  ok: boolean;
+  queued: boolean;
+  pinChanged?: boolean;
+  /** 同一位學生已經有更新的一次同步，這次的結果不用理會 */
+  superseded?: boolean;
+}> {
   if (!loadGasUrl()) {
     return { ok: false, queued: false };
   }
+  const { studentId } = profile;
+  const turn = (syncTurns[studentId] ?? 0) + 1;
+  syncTurns[studentId] = turn;
+  const isStale = () => syncTurns[studentId] !== turn;
+
+  // 等待重試前就先放進待補送，這時關掉網頁也不會漏掉
+  let queued = false;
+  const enqueue = () => {
+    if (queued) return;
+    queued = true;
+    const item = { id: `q-${Date.now()}`, studentId, createdAt: new Date().toISOString(), records, wrongBook };
+    saveRetryQueue([...loadRetryQueue(), item]);
+  };
+
   try {
-    await postGas('syncStudentData', {
-      classId: profile.classId,
-      studentId: profile.studentId,
-      classNo: profile.classNo,
-      seatNo: profile.seatNo,
-      nickname: profile.nickname,
-      pinHash: profile.pinHash,
-      records,
-      wrongBook,
-    });
-    return { ok: true, queued: false };
+    await sendSync(profile, records, wrongBook, { onBusy: enqueue, giveUp: isStale });
+    dropSentFromQueue(studentId, records, wrongBook);
+    return isStale() ? { ok: true, queued: false, superseded: true } : { ok: true, queued: false };
   } catch (err) {
-    const prev = loadRetryQueue();
-    prev.push({
-      id: `q-${Date.now()}`,
-      studentId: profile.studentId,
-      createdAt: new Date().toISOString(),
-      records,
-      wrongBook,
-    });
-    saveRetryQueue(prev);
+    // 新的那次包含這次的全部內容，會由它負責送出或留著補送
+    if (isStale()) return { ok: false, queued: false, superseded: true };
+    enqueue();
     return { ok: false, queued: true, pinChanged: err instanceof Error && err.message.includes('INVALID_PIN') };
   }
 }
 
 export async function drainRetryQueue(profile: StudentProfile): Promise<number> {
   // 共用電腦上可能有別人沒送出去的資料，只補送自己的
-  const all = loadRetryQueue();
-  const queue = all.filter((q) => !q.studentId || q.studentId === profile.studentId);
-  if (queue.length === 0 || !loadGasUrl()) return 0;
-  const latest = queue[queue.length - 1];
+  const { studentId } = profile;
+  const mine = loadRetryQueue().filter((q) => !q.studentId || q.studentId === studentId);
+  if (mine.length === 0 || !loadGasUrl()) return 0;
+
+  const byId = new Map(mine.flatMap((q) => q.records).map((r) => [r.recordId, r]));
+  const records = Array.from(byId.values());
+  const wrongBook = mine.reduce<WrongWordEntry[]>((merged, q) => mergeWrongBooks(q.wrongBook, merged), []);
+  const turn = syncTurns[studentId];
   try {
-    await postGas('syncStudentData', {
-      classId: profile.classId,
-      studentId: profile.studentId,
-      classNo: profile.classNo,
-      seatNo: profile.seatNo,
-      nickname: profile.nickname,
-      pinHash: profile.pinHash,
-      records: latest.records,
-      wrongBook: latest.wrongBook,
-    });
-    saveRetryQueue(all.filter((q) => !queue.includes(q)));
-    return queue.length;
+    // 等待期間如果又做了練習，就交給新的那次同步
+    await sendSync(profile, records, wrongBook, { giveUp: () => syncTurns[studentId] !== turn });
+    dropSentFromQueue(studentId, records, wrongBook);
+    return mine.length;
   } catch {
     return 0;
   }
