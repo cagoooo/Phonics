@@ -78,6 +78,22 @@ export function getDueWrongWords(
     });
 }
 
+/**
+ * 一般練習要比較常抽到的錯題 → 抽中的比重（錯越多次越高）
+ * 剛答對、還沒到複習時間的先不算：間隔幾天再考才記得牢，也免得一天內就連對 3 次
+ */
+export function getPracticeFocus(book: WrongWordEntry[], now: Date = new Date()): Map<string, number> {
+  return new Map(
+    book
+      .filter(
+        (e) =>
+          e.status === 'active' &&
+          (e.consecutiveCorrect === 0 || new Date(e.nextReviewAt).getTime() <= now.getTime()),
+      )
+      .map((e) => [e.questionId, Math.max(1, e.wrongCount)]),
+  );
+}
+
 export function mergeWrongBooks(
   local: WrongWordEntry[],
   cloud: WrongWordEntry[],

@@ -42,6 +42,15 @@ describe('作答到一半離開，回來可以接著做', () => {
     });
   });
 
+  it('選項順序和離開前一樣，不會重新整理就換位置', () => {
+    const shown = ['ㄆㄛˊ', 'ㄅㄛ', 'ㄅㄛˊ', 'ㄆㄛ'];
+    savePracticeSnapshot(snap({ items: [['S001', '甲題', shown], ['S002', '乙題', ['ㄅㄛˊ', '舊選項', 'ㄅㄛ', 'ㄆㄛˊ']]] }));
+    const r = loadResumable('501-01', BANK, START + 2 * MIN);
+    expect(r?.questions[0].choices).toEqual(shown);
+    // 題庫換過選項時，以新的題庫為準
+    expect(r?.questions[1].choices).toEqual(BANK[1].choices);
+  });
+
   it('題目順序、答案、目前題號都還在', () => {
     savePracticeSnapshot(snap({ flagged: ['S003'], title: '第4週特訓' }));
     const r = loadResumable('501-01', BANK, START + 2 * MIN)!;

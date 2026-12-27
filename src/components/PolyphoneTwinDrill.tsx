@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, XCircle, Sparkles } from 'lucide-react';
 import { ReportQuestion } from './ReportQuestion';
 import { POLYPHONE_PAIRS, type PolyphonePair } from '../data/polyphonePairs';
-import { shuffleArray } from '../data/questions';
+import { shuffleArray, withShuffledChoices } from '../data/questions';
 import { playCorrectFx, playWrongFx } from '../lib/soundFx';
 
 interface PolyphoneTwinDrillProps {
@@ -25,7 +25,9 @@ function highlightChar(phrase: string, char: string) {
 }
 
 export function PolyphoneTwinDrill({ onExit, onFinish }: PolyphoneTwinDrillProps) {
-  const [pairs] = useState<PolyphonePair[]>(() => shuffleArray(POLYPHONE_PAIRS).slice(0, 12));
+  const [pairs] = useState<PolyphonePair[]>(() =>
+    shuffleArray(POLYPHONE_PAIRS).slice(0, 12).map(withShuffledChoices),
+  );
   const [idx, setIdx] = useState(0);
   const [pickA, setPickA] = useState('');
   const [pickB, setPickB] = useState('');

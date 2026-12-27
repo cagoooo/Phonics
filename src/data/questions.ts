@@ -18,6 +18,23 @@ export function shuffleArray<T>(items: T[]): T[] {
   return arr;
 }
 
+/** 每次作答都重排選項，學生才不會只記得「答案在第幾個」 */
+export function withShuffledChoices<T extends { choices: string[] }>(q: T): T {
+  return { ...q, choices: shuffleArray(q.choices) };
+}
+
+/** 一般練習留給錯題的比例，其餘照樣隨機，才不會每次都是同一批題目 */
+const FOCUS_SHARE = 0.4;
+
+/** 依比重抽 count 題，不重複，比重越高越容易抽到 */
+function pickWeighted(items: Question[], weights: Map<string, number>, count: number): Question[] {
+  return items
+    .map((q) => ({ q, key: Math.random() ** (1 / (weights.get(q.id) ?? 1)) }))
+    .sort((a, b) => b.key - a.key)
+    .slice(0, count)
+    .map((x) => x.q);
+}
+
 export function buildQuizSet(
   pool: Question[],
   options: {
@@ -25,6 +42,8 @@ export function buildQuizSet(
     category: QuestionCategory | 'all';
     difficulty: 0 | 1 | 2 | 3;
     count: number;
+    /** 要比較常抽到的題目和比重（見 getPracticeFocus）；200 題模擬卷一律隨機，不使用 */
+    focus?: Map<string, number>;
   },
 ): Question[] {
   const filtered = pool.filter((q) => {
@@ -53,7 +72,13 @@ export function buildQuizSet(
     return [...pickSound, ...pickShape];
   }
 
-  return shuffleArray(filtered).slice(0, Math.min(options.count, filtered.length));
+  const { focus } = options;
+  const focused = focus
+    ? pickWeighted(filtered.filter((q) => focus.has(q.id)), focus, Math.round(options.count * FOCUS_SHARE))
+    : [];
+  const used = new Set(focused.map((q) => q.id));
+  const others = shuffleArray(filtered.filter((q) => !used.has(q.id))).slice(0, options.count - focused.length);
+  return shuffleArray([...focused, ...others]);
 }
 
 export function getMoeDictUrl(keyword: string): string {
