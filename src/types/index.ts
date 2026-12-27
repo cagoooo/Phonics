@@ -6,7 +6,7 @@ export type QuestionCategory =
   | '聲調與鼻音'
   | '形近字辨析'
   | '成語易錯字'
-  | '歷屆高頻題'
+  | '綜合精選題'
   | '校本自訂';
 
 export interface Question {

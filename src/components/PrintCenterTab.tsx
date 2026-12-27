@@ -209,7 +209,7 @@ export function PrintCenterTab({
               <option value="聲調與鼻音">聲調與鼻音</option>
               <option value="形近字辨析">形近字辨析</option>
               <option value="成語易錯字">成語易錯字</option>
-              <option value="歷屆高頻題">歷屆高頻題</option>
+              <option value="綜合精選題">綜合精選題</option>
               <option value="校本自訂">校本自訂</option>
             </select>
           </div>

@@ -1,4 +1,5 @@
 import type { PracticeMode, Question } from '../types';
+import { toCurrentCategory } from './category';
 
 /** 作答到一半離開（重新整理、點到別的分頁、平板把網頁關掉）時，留在這台裝置上的進度 */
 export interface PracticeSnapshot {
@@ -73,7 +74,7 @@ export function loadResumable(owner: string, bank: Question[], now = Date.now())
     return {
       mode: s.mode,
       title: s.title,
-      taskKey: s.taskKey,
+      taskKey: toCurrentCategory(s.taskKey),
       questions,
       currentIdx,
       answers,

@@ -1,4 +1,5 @@
 import type { PracticeRecord, Question, QuestionCategory, WrongWordEntry } from '../types';
+import { QUESTION_CATEGORIES } from './category';
 
 export interface RankInfo {
   title: string;
@@ -181,14 +182,7 @@ export function computeDashboardStats(
   const masteredWrongCount = wrongBook.filter((w) => w.status === 'mastered').length;
 
   const activeWrongSet = new Set(activeWrong.map((w) => w.questionId));
-  const categories: QuestionCategory[] = [
-    '破音多音字',
-    '日常易誤讀',
-    '聲調與鼻音',
-    '形近字辨析',
-    '成語易錯字',
-    '歷屆高頻題',
-  ];
+  const categories = QUESTION_CATEGORIES.filter((c) => c !== '校本自訂');
   const categoryMastery: CategoryMastery[] = categories.map((cat) => {
     const inCat = allQuestions.filter((q) => q.category === cat);
     const wrongInCat = inCat.filter((q) => activeWrongSet.has(q.id)).length;

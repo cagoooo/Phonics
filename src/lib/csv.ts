@@ -1,4 +1,5 @@
 import type { Question, QuestionCategory, QuestionType } from '../types';
+import { QUESTION_CATEGORIES, toCurrentCategory } from './category';
 
 const CSV_HEADERS = [
   'id',
@@ -14,15 +15,7 @@ const CSV_HEADERS = [
   'source',
 ] as const;
 
-const VALID_CATEGORIES = new Set<QuestionCategory>([
-  '破音多音字',
-  '日常易誤讀',
-  '聲調與鼻音',
-  '形近字辨析',
-  '成語易錯字',
-  '歷屆高頻題',
-  '校本自訂',
-]);
+const VALID_CATEGORIES = new Set<QuestionCategory>(QUESTION_CATEGORIES);
 
 function escapeCsvCell(val: string): string {
   if (/[",\r\n]/.test(val)) {
@@ -115,7 +108,7 @@ export function parseQuestionsFromCsv(csvText: string): {
     const lineNo = i + 1;
     const id = (r[0] || `C${String(i).padStart(3, '0')}`).trim();
     const type = (r[1] || '').trim() as QuestionType;
-    const rawCat = (r[2] || '校本自訂').trim() as QuestionCategory;
+    const rawCat = toCurrentCategory((r[2] || '校本自訂').trim()) as QuestionCategory;
     const difficulty = Number(r[3] || '2');
     const phrase = (r[4] || '').trim();
     const targetChar = (r[5] || '').trim();

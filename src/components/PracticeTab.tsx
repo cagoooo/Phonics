@@ -26,6 +26,7 @@ import { getMoeEvidenceText, getQuestionDictUrl } from '../data/moeReference';
 import { buildQuizSet, getMoeStrokeUrl, withShuffledChoices } from '../data/questions';
 import { calculateCompetitionScore, calculateSpeedQpm } from '../lib/scoring';
 import { gradeAnswers } from '../lib/grading';
+import { QUESTION_CATEGORIES } from '../lib/category';
 import { getDueWrongWords, getPracticeFocus } from '../lib/srs';
 import {
   ZHUYIN_FINALS,
@@ -524,16 +525,7 @@ export function PracticeTab({
 
   // ==================== STAGE: SETUP ====================
   if (stage === 'setup') {
-    const categories: Array<QuestionCategory | 'all'> = [
-      'all',
-      '破音多音字',
-      '日常易誤讀',
-      '聲調與鼻音',
-      '形近字辨析',
-      '成語易錯字',
-      '歷屆高頻題',
-      '校本自訂',
-    ];
+    const categories: Array<QuestionCategory | 'all'> = ['all', ...QUESTION_CATEGORIES];
     const matchedCount = allQuestions.filter((q) => {
       if (qType !== 'mixed' && q.type !== qType) return false;
       if (category !== 'all' && q.category !== category) return false;

@@ -7,6 +7,7 @@ import type {
   WeeklyEffortEntry,
   WrongWordEntry,
 } from '../types';
+import { withCurrentCategory } from './category';
 import { HOME_CLASS_ID } from './classLink';
 import type { ReportReason } from './questionReport';
 import { toPublicNickname } from './publicNickname';
@@ -185,7 +186,7 @@ export async function studentAuth(
     },
     records: data.records || [],
     wrongBook: data.wrongBook || [],
-    customQuestions: data.customQuestions || [],
+    customQuestions: (data.customQuestions || []).map(withCurrentCategory),
     isNew: Boolean(data.isNew),
   };
 }
@@ -284,7 +285,7 @@ export async function drainRetryQueue(profile: StudentProfile): Promise<number> 
 export async function fetchCloudCustomQuestions(): Promise<Question[]> {
   try {
     const data = await postGas<{ questions: Question[] }>('getCustomQuestions', {});
-    return data.questions || [];
+    return (data.questions || []).map(withCurrentCategory);
   } catch {
     return [];
   }

@@ -1,4 +1,5 @@
 import type { ClassInfo, PracticeRecord, Question, StudentProfile, WrongWordEntry } from '../types';
+import { withCurrentCategory } from './category';
 
 const KEYS = {
   records: 'phonics_records_v1',
@@ -102,7 +103,7 @@ export function saveDataOwner(p: StudentProfile): void {
 }
 
 export function loadCustomQuestions(): Question[] {
-  return safeRead<Question[]>(KEYS.customQuestions, []);
+  return safeRead<Question[]>(KEYS.customQuestions, []).map(withCurrentCategory);
 }
 
 export function saveCustomQuestions(questions: Question[]): void {

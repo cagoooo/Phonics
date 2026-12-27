@@ -1,4 +1,5 @@
 import type { QuestionCategory, QuestionType } from '../types';
+import { QUESTION_CATEGORIES, toCurrentCategory } from './category';
 
 export interface TeacherTaskPreset {
   category: QuestionCategory | 'all';
@@ -8,16 +9,7 @@ export interface TeacherTaskPreset {
   classId?: string;
 }
 
-const VALID_CATEGORIES = new Set<string>([
-  'all',
-  '破音多音字',
-  '日常易誤讀',
-  '聲調與鼻音',
-  '形近字辨析',
-  '成語易錯字',
-  '歷屆高頻題',
-  '校本自訂',
-]);
+const VALID_CATEGORIES = new Set<string>(['all', ...QUESTION_CATEGORIES]);
 
 export function buildTaskShareUrl(baseUrl: string, task: TeacherTaskPreset): string {
   const url = new URL(baseUrl);
@@ -40,7 +32,7 @@ export function parseTaskFromSearch(search: string): TeacherTaskPreset | null {
   const params = new URLSearchParams(search);
   if (params.get('task') !== '1') return null;
 
-  const rawCat = params.get('category') || 'all';
+  const rawCat = toCurrentCategory(params.get('category') || 'all');
   const category = (VALID_CATEGORIES.has(rawCat) ? rawCat : 'all') as QuestionCategory | 'all';
 
   const rawType = params.get('type') || 'mixed';
