@@ -84,7 +84,7 @@ export const POLYPHONE_PAIRS: PolyphonePair[] = [
     id: 'PP10',
     char: '露',
     a: { phrase: '嶄露頭角', answer: 'ㄌㄨˋ', meaning: '書面成語：暴露、流露' },
-    b: { phrase: '露臉露餡', answer: 'ㄌㄡˋ', meaning: '口語：露馬腳、露一手' },
+    b: { phrase: '露出馬腳', answer: 'ㄌㄡˋ', meaning: '口語：露臉、露一手' },
     choices: ['ㄌㄨˋ', 'ㄌㄡˋ', 'ㄌㄨˇ', 'ㄌㄡˇ'],
     memoryTip: '書面詞「暴露、流露、嶄露頭角」讀 ㄌㄨˋ；口語「露臉、露馬腳」讀 ㄌㄡˋ',
   },
@@ -236,9 +236,9 @@ export const POLYPHONE_PAIRS: PolyphonePair[] = [
     id: 'PP29',
     char: '給',
     a: { phrase: '自給自足', answer: 'ㄐㄧˇ', meaning: '供應（供給、補給、給予）' },
-    b: { phrase: '拿給同學', answer: 'ㄍㄟˇ', meaning: '口語的交付' },
+    b: { phrase: '交給老師', answer: 'ㄍㄟˇ', meaning: '拿給、交付' },
     choices: ['ㄐㄧˇ', 'ㄍㄟˇ', 'ㄐㄧˊ', 'ㄍㄟ'],
-    memoryTip: '書面詞「供給、補給、給予」讀 ㄐㄧˇ；平常說「拿給你」讀 ㄍㄟˇ',
+    memoryTip: '書面詞「供給、補給、給予」讀 ㄐㄧˇ；平常說「交給、拿給」讀 ㄍㄟˇ',
   },
   {
     id: 'PP30',
@@ -259,9 +259,9 @@ export const POLYPHONE_PAIRS: PolyphonePair[] = [
   {
     id: 'PP32',
     char: '當',
-    a: { phrase: '安步當車', answer: 'ㄉㄤ', meaning: '慢慢走，就當成坐車' },
-    b: { phrase: '螳臂當車', answer: 'ㄉㄤˇ', meaning: '阻擋、抵擋（銳不可當）' },
+    a: { phrase: '安步當車', answer: 'ㄉㄤ', meaning: '慢慢走路，代替坐車' },
+    b: { phrase: '銳不可當', answer: 'ㄉㄤˇ', meaning: '阻擋、抵擋（勢不可當）' },
     choices: ['ㄉㄤ', 'ㄉㄤˇ', 'ㄉㄤˋ', 'ㄊㄤˇ'],
-    memoryTip: '「安步當車」讀一聲 ㄉㄤ；意思是「阻擋」的「螳臂當車、銳不可當」讀三聲 ㄉㄤˇ',
+    memoryTip: '「安步當車」讀一聲 ㄉㄤ；意思是「阻擋」的「銳不可當、勢不可當」讀三聲 ㄉㄤˇ',
   },
 ];
