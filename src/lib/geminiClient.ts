@@ -74,8 +74,9 @@ ${q.strokeTip ? `筆畫提醒：${q.strokeTip}` : ''}
 export async function generateParentLetter(
   student: TeacherStudentSummary,
   topWrongPhrases: string[],
+  school: string,
 ): Promise<string> {
-  const prompt = `你是桃園市龍潭區石門國民小學的國語字音字形指導老師，請用親切自然的台灣老師語氣（繁體中文、不要用句號「。」），寫一封 180 字左右給家長的 LINE 練習回饋短訊：
+  const prompt = `你是${school}的國語字音字形指導老師，請用親切自然的台灣老師語氣（繁體中文、不要用句號「。」），寫一封 180 字左右給家長的 LINE 練習回饋短訊：
 選手代號：${student.nickname}（${student.classNo}班${student.seatNo}號）
 累計練習：${student.practiceCount} 次，共完成 ${student.totalQuestions} 題
 近期平均分：${student.avgScore} 分

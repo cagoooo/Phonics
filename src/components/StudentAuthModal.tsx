@@ -1,13 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Cloud, Lock, UserCheck, X, LogOut } from 'lucide-react';
-import type { PracticeRecord, Question, StudentProfile, WrongWordEntry } from '../types';
-import { studentAuth } from '../lib/gasClient';
+import type { ClassInfo, PracticeRecord, Question, StudentProfile, WrongWordEntry } from '../types';
+import { getClassInfo, studentAuth } from '../lib/gasClient';
+import { extractClassId, seatLabel } from '../lib/classLink';
 import { loadGasUrl, saveGasUrl } from '../lib/storage';
 
 interface StudentAuthModalProps {
   open: boolean;
   onClose: () => void;
   currentProfile: StudentProfile | null;
+  activeClass: ClassInfo | null;
+  /** 網址帶了班級連結但還沒確認成功（連線失敗或連結有誤） */
+  pendingClassLink: string;
+  onJoinClass: (info: ClassInfo) => void;
+  onLeaveClass: () => void;
+  onOpenTeacher: () => void;
   onAuthenticated: (payload: {
     profile: StudentProfile;
     records: PracticeRecord[];
@@ -22,17 +29,29 @@ export function StudentAuthModal({
   open,
   onClose,
   currentProfile,
+  activeClass,
+  pendingClassLink,
+  onJoinClass,
+  onLeaveClass,
+  onOpenTeacher,
   onAuthenticated,
   onLogout,
 }: StudentAuthModalProps) {
-  const [classNo, setClassNo] = useState(currentProfile?.classNo || '501');
-  const [seatNo, setSeatNo] = useState(currentProfile?.seatNo || '01');
+  const [classNo, setClassNo] = useState(currentProfile?.classNo || '');
+  const [seatNo, setSeatNo] = useState(currentProfile?.seatNo || '');
   const [nickname, setNickname] = useState(currentProfile?.nickname || '');
   const [pin, setPin] = useState('');
   const [gasUrlInput, setGasUrlInput] = useState(loadGasUrl());
   const [showAdvanced, setShowAdvanced] = useState(!loadGasUrl());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [classLink, setClassLink] = useState('');
+
+  useEffect(() => {
+    if (!pendingClassLink) return;
+    setClassLink(pendingClassLink);
+    setError('目前讀不到這個班級，請確認網路與連結是否完整，再按一次登入');
+  }, [pendingClassLink]);
 
   if (!open) return null;
 
@@ -60,9 +79,17 @@ export function StudentAuthModal({
       return;
     }
 
+    const linkClassId = activeClass?.classId ?? extractClassId(classLink);
+    if (!linkClassId && classLink.trim()) {
+      setError('這不是完整的班級連結，請重新複製一次，或直接點老師給的連結');
+      return;
+    }
+
     setLoading(true);
     try {
+      if (!activeClass && linkClassId) onJoinClass(await getClassInfo(linkClassId));
       const res = await studentAuth({
+        classId: linkClassId ?? '',
         classNo: classNo.trim(),
         seatNo: seatNo.trim(),
         pin: pin.trim(),
@@ -73,7 +100,15 @@ export function StudentAuthModal({
     } catch (err) {
       const msg = err instanceof Error ? err.message : '連線失敗';
       if (msg.includes('INVALID_PIN')) {
-        setError('這組班級座號已註冊過，但 4 碼通關碼不相符，請再確認或請指導老師重設');
+        setError(
+          linkClassId
+            ? '這組班級座號已註冊過，但 4 碼通關碼不相符，請再確認或請指導老師重設'
+            : '通關碼不相符；如果你是用班級連結加入的，請先點老師給的連結再登入',
+        );
+      } else if (msg.includes('CLASS_LINK_REQUIRED')) {
+        setError('請先加入班級：點老師給的班級連結，或把連結貼到上面的欄位');
+      } else if (msg.includes('CLASS_NOT_FOUND')) {
+        setError('找不到這個班級，請跟老師確認連結是否正確');
       } else {
         setError(`同步連線失敗（${msg}），別擔心，你的紀錄仍會安全存在本機！`);
       }
@@ -115,7 +150,7 @@ export function StudentAuthModal({
               <div>
                 <div className="text-xs font-bold text-[#2d6a4f]">目前同步中</div>
                 <div className="text-base font-extrabold text-[#1e3a5f] mt-0.5">
-                  {currentProfile.nickname}（{currentProfile.studentId}）
+                  {currentProfile.nickname}（{seatLabel(currentProfile)}）
                 </div>
               </div>
               <UserCheck className="w-6 h-6 text-[#2d6a4f]" />
@@ -146,6 +181,44 @@ export function StudentAuthModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+            {activeClass ? (
+              <div className="p-3 rounded-xl bg-[#eaf5ef] border border-[#b7e4c7] flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold text-[#2d6a4f]">你要加入的班級</div>
+                  <div className="text-base font-extrabold text-[#1e3a5f] truncate">{activeClass.className}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onLeaveClass}
+                  className="shrink-0 text-xs font-semibold text-slate-600 underline cursor-pointer"
+                >
+                  不是我的班級
+                </button>
+              </div>
+            ) : (
+              <div>
+                <label htmlFor="student-class-link" className="block text-xs font-bold text-slate-700 mb-1">
+                  班級連結
+                </label>
+                <input
+                  id="student-class-link"
+                  type="text"
+                  autoComplete="off"
+                  value={classLink}
+                  onChange={(e) => setClassLink(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-sm focus:outline-none focus:border-[#1e3a5f]"
+                  placeholder="點老師給的連結會自動帶入"
+                />
+                <button
+                  type="button"
+                  onClick={onOpenTeacher}
+                  className="mt-1 text-[11px] font-bold text-[#1e3a5f] underline cursor-pointer"
+                >
+                  我是老師，要建立班級連結
+                </button>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">班級（如 501）</label>

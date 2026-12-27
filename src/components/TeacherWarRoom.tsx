@@ -12,8 +12,19 @@ import {
   PlusCircle,
   Link2,
 } from 'lucide-react';
+import { ClassShareCard } from './ClassShareCard';
+import { CreateClassForm } from './CreateClassForm';
+import {
+  buildClassUrl,
+  extractClassId,
+  HOME_CLASS_ID,
+  HOME_CLASS_NAME,
+  seatLabel,
+  siteBaseUrl,
+} from '../lib/classLink';
 import { buildTaskShareUrl } from '../lib/taskLink';
 import type {
+  ClassInfo,
   PrintJobConfig,
   Question,
   QuestionCategory,
@@ -23,10 +34,17 @@ import type {
 } from '../types';
 import { fetchTeacherDashboard, teacherAddCloudQuestion } from '../lib/gasClient';
 import { generateParentLetter } from '../lib/geminiClient';
-import { loadGasUrl, saveGasUrl } from '../lib/storage';
+import {
+  loadActiveClass,
+  loadGasUrl,
+  loadTeacherClass,
+  saveGasUrl,
+  saveTeacherClass,
+} from '../lib/storage';
 
 interface TeacherWarRoomProps {
   allQuestions: Question[];
+  initialMode: 'enter' | 'create';
   onBackHome: () => void;
   onTriggerPrint: (job: PrintJobConfig) => void;
   onCloudQuestionAdded: () => void;
@@ -34,12 +52,24 @@ interface TeacherWarRoomProps {
 
 export function TeacherWarRoom({
   allQuestions,
+  initialMode,
   onBackHome,
   onTriggerPrint,
   onCloudQuestionAdded,
 }: TeacherWarRoomProps) {
   const [pin, setPin] = useState('');
   const [authedPin, setAuthedPin] = useState('');
+  const [mode, setMode] = useState(initialMode);
+  const [classInput, setClassInput] = useState(() => {
+    const known = loadTeacherClass() ?? loadActiveClass();
+    return known && known.classId !== HOME_CLASS_ID ? buildClassUrl(siteBaseUrl(), known.classId) : '';
+  });
+  const [classInfo, setClassInfo] = useState<ClassInfo>({
+    classId: HOME_CLASS_ID,
+    className: HOME_CLASS_NAME,
+  });
+  const [justCreated, setJustCreated] = useState(false);
+  const isHome = classInfo.classId === HOME_CLASS_ID;
   const [gasUrl, setGasUrl] = useState(loadGasUrl());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -74,9 +104,36 @@ export function TeacherWarRoom({
     return m;
   }, [allQuestions]);
 
+  const enterClass = async (classId: string, rawPin: string) => {
+    const res = await fetchTeacherDashboard(rawPin, classId);
+    const info = { classId, className: res.className || HOME_CLASS_NAME };
+    setClassInfo(info);
+    saveTeacherClass(info);
+    setData(res);
+    setAuthedPin(rawPin);
+  };
+
+  const handleClassCreated = async (info: ClassInfo, rawPin: string) => {
+    // 先記住班級，就算下一步連線失敗也不會弄丟剛建立的連結
+    saveTeacherClass(info);
+    setClassInput(buildClassUrl(siteBaseUrl(), info.classId));
+    setJustCreated(true);
+    try {
+      await enterClass(info.classId, rawPin);
+    } catch {
+      setMode('enter');
+      setError('班級已建立成功，但連線中斷，請先把下方的班級連結存起來，再輸入密碼進入');
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    const classId = classInput.trim() ? extractClassId(classInput) : HOME_CLASS_ID;
+    if (!classId) {
+      setError('這不是完整的班級連結，請重新複製一次');
+      return;
+    }
     if (gasUrl.trim()) saveGasUrl(gasUrl.trim());
     if (!loadGasUrl()) {
       setError('請先填入已部署的 GAS /exec 後端網址');
@@ -84,17 +141,21 @@ export function TeacherWarRoom({
     }
     setLoading(true);
     try {
-      const res = await fetchTeacherDashboard(pin.trim());
-      setData(res);
-      setAuthedPin(pin.trim());
+      await enterClass(classId, pin.trim());
     } catch (err) {
       const msg = err instanceof Error ? err.message : '驗證失敗';
       setError(
         msg.includes('TEACHER_PIN_NOT_CONFIGURED')
           ? '尚未在 Google 試算表設定教師管理密碼，請先於試算表上方選單「🏫 字音字形後台 → 🔑 變更教師戰情室密碼」設定'
           : msg.includes('INVALID_TEACHER_PIN')
-            ? '教師管理密碼不正確，請再確認一次'
-            : `無法連線至教師戰情室（${msg}）`,
+            ? classId === HOME_CLASS_ID
+              ? '教師管理密碼不正確；其他學校的老師請先貼上自己的班級連結'
+              : '老師密碼不正確，請再確認一次'
+            : msg.includes('TOO_MANY_ATTEMPTS')
+              ? '密碼錯誤太多次，請 10 分鐘後再試'
+              : msg.includes('CLASS_NOT_FOUND')
+                ? '找不到這個班級，請確認班級連結是否完整'
+                : `無法連線至教師戰情室（${msg}）`,
       );
     } finally {
       setLoading(false);
@@ -105,7 +166,7 @@ export function TeacherWarRoom({
     if (!authedPin) return;
     setLoading(true);
     try {
-      const res = await fetchTeacherDashboard(authedPin);
+      const res = await fetchTeacherDashboard(authedPin, classInfo.classId);
       setData(res);
     } finally {
       setLoading(false);
@@ -124,7 +185,7 @@ export function TeacherWarRoom({
       subtitle: '由教師培訓戰情室自動彙整全隊最常失分字詞，請工整訂正 3 遍',
       questions: qs,
       showAnswers: true,
-      studentLabel: '石門國小語文競賽培訓隊',
+      studentLabel: isHome ? '石門國小語文競賽培訓隊' : classInfo.className,
     });
   };
 
@@ -136,7 +197,11 @@ export function TeacherWarRoom({
         .slice(0, 8)
         .map((id) => qMap.get(id)?.phrase)
         .filter((p): p is string => Boolean(p));
-      const text = await generateParentLetter(st, phrases);
+      const text = await generateParentLetter(
+        st,
+        phrases,
+        isHome ? '桃園市龍潭區石門國民小學' : '國小',
+      );
       setLetter(text);
     } catch (err) {
       setLetter(err instanceof Error ? err.message : 'AI 生成失敗');
@@ -198,7 +263,7 @@ export function TeacherWarRoom({
               <ArrowLeft className="w-4 h-4" />
               <span>返回前台首頁</span>
             </button>
-            <span className="text-xs font-bold text-slate-500">桃園市石門國小 師培後台</span>
+            <span className="text-xs font-bold text-slate-500">開放全國國小老師免費使用</span>
           </div>
 
           <div className="paper-card p-6 sm:p-8 space-y-5">
@@ -214,14 +279,55 @@ export function TeacherWarRoom({
               </div>
             </div>
 
-            <form onSubmit={handleLogin} className="space-y-4">
+            <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#f3ede0]" role="tablist">
+              {(
+                [
+                  ['enter', '🔓 進入我的班級'],
+                  ['create', '✨ 建立新班級'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === key}
+                  onClick={() => {
+                    setMode(key);
+                    setError('');
+                  }}
+                  className={`py-2.5 rounded-xl text-sm font-bold cursor-pointer transition ${
+                    mode === key ? 'bg-white text-[#1e3a5f] shadow-xs' : 'text-slate-600 hover:text-[#1e3a5f]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {mode === 'create' && <CreateClassForm onCreated={handleClassCreated} />}
+
+            <form onSubmit={handleLogin} className={mode === 'enter' ? 'space-y-4' : 'hidden'}>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">教師管理密碼</label>
+                <label htmlFor="teacher-class-link" className="block text-xs font-bold text-slate-700 mb-1">
+                  班級連結（石門國小老師請留空）
+                </label>
+                <input
+                  id="teacher-class-link"
+                  type="text"
+                  autoComplete="off"
+                  value={classInput}
+                  onChange={(e) => setClassInput(e.target.value)}
+                  placeholder="貼上建立班級時拿到的連結"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#d6c9b2] bg-white text-sm focus:outline-none focus:border-[#1e3a5f]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">老師密碼</label>
                 <input
                   type="password"
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
-                  placeholder="請輸入教師管理密碼"
+                  placeholder="請輸入這個班級的老師密碼"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#d6c9b2] bg-white text-sm focus:outline-none focus:border-[#1e3a5f]"
                   required
                 />
@@ -278,7 +384,7 @@ export function TeacherWarRoom({
               <span>返回前台首頁</span>
             </button>
             <div>
-              <h1 className="text-xl font-extrabold text-[#1e3a5f]">🏫 教師培訓戰情室</h1>
+              <h1 className="text-xl font-extrabold text-[#1e3a5f]">🏫 教師培訓戰情室｜{classInfo.className}</h1>
               <div className="text-xs text-slate-500">
                 最後更新：{new Date(data.updatedAt).toLocaleString('zh-TW')} · 校本題庫 {data.customQuestionCount} 題
               </div>
@@ -293,6 +399,8 @@ export function TeacherWarRoom({
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> 重新整理試算表數據
           </button>
         </div>
+
+        <ClassShareCard classInfo={classInfo} justCreated={justCreated} />
 
         {/* 全隊摘要 KPI */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -349,7 +457,7 @@ export function TeacherWarRoom({
                     <tr key={st.studentId} className="hover:bg-[#fbf8f1]">
                       <td className="py-2.5 px-3 font-bold text-[#1e3a5f]">
                         {st.nickname}{' '}
-                        <span className="text-xs font-normal text-slate-500">({st.studentId})</span>
+                        <span className="text-xs font-normal text-slate-500">({seatLabel(st)})</span>
                       </td>
                       <td className="py-2.5 px-3">{st.practiceCount} 次</td>
                       <td className="py-2.5 px-3 font-bold">{st.totalQuestions} 題</td>
@@ -391,7 +499,7 @@ export function TeacherWarRoom({
           <div className="paper-card p-5 border-2 border-[#1e3a5f]/30 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-extrabold text-[#1e3a5f]">
-                🔍 選手個別診斷：{selectedStudent.nickname}（{selectedStudent.studentId}）
+                🔍 選手個別診斷：{selectedStudent.nickname}（{seatLabel(selectedStudent)}）
               </h3>
               <button
                 type="button"
@@ -502,11 +610,12 @@ export function TeacherWarRoom({
             />
           </div>
           {(() => {
-            const shareUrl = buildTaskShareUrl(`${window.location.origin}${window.location.pathname}`, {
+            const shareUrl = buildTaskShareUrl(siteBaseUrl(), {
               category: taskCat,
               type: taskType,
               count: taskCount,
               title: taskTitle,
+              classId: classInfo.classId,
             });
             return (
               <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
@@ -535,7 +644,7 @@ export function TeacherWarRoom({
 
         {/* 全隊共同高頻錯字 Top 20 + 直接寫入雲端試算表校本題庫 */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="paper-card p-5 lg:col-span-7 space-y-3">
+          <div className={`paper-card p-5 space-y-3 ${isHome ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-extrabold text-[#c84b31] flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4" /> 全隊共同高頻錯字 Top 20
@@ -578,77 +687,80 @@ export function TeacherWarRoom({
             )}
           </div>
 
-          <form onSubmit={handleAddCloudQuestion} className="paper-card p-5 lg:col-span-5 space-y-3">
-            <h2 className="text-base font-extrabold text-[#1e3a5f] flex items-center gap-1.5">
-              <PlusCircle className="w-4 h-4 text-[#2d6a4f]" /> 新增題目到全校 Google 試算表
-            </h2>
-            <p className="text-xs text-slate-500">寫入後全體選手一打開網站就會同步加入這題！</p>
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={newType}
-                onChange={(e) => setNewType(e.target.value as QuestionType)}
-                className="px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs font-bold bg-white"
-              >
-                <option value="sound">字音題</option>
-                <option value="shape">字形題</option>
-              </select>
-              <select
-                value={newCat}
-                onChange={(e) => setNewCat(e.target.value as QuestionCategory)}
-                className="px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs font-bold bg-white"
-              >
-                <option value="校本自訂">校本自訂</option>
-                <option value="破音多音字">破音多音字</option>
-                <option value="形近字辨析">形近字辨析</option>
-                <option value="成語易錯字">成語易錯字</option>
-                <option value="歷屆高頻題">歷屆高頻題</option>
-              </select>
-            </div>
-            <input
-              type="text"
-              value={newPhrase}
-              onChange={(e) => setNewPhrase(e.target.value)}
-              placeholder={newType === 'sound' ? '詞語（如：說服大家）' : '詞語（如：名（　）其實）'}
-              className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
-            />
-            <div className="grid grid-cols-2 gap-2">
+          {/* 校本題庫是全站共用的，只開放石門國小管理 */}
+          {isHome && (
+            <form onSubmit={handleAddCloudQuestion} className="paper-card p-5 lg:col-span-5 space-y-3">
+              <h2 className="text-base font-extrabold text-[#1e3a5f] flex items-center gap-1.5">
+                <PlusCircle className="w-4 h-4 text-[#2d6a4f]" /> 新增題目到全校 Google 試算表
+              </h2>
+              <p className="text-xs text-slate-500">寫入後全體選手一打開網站就會同步加入這題！</p>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={newType}
+                  onChange={(e) => setNewType(e.target.value as QuestionType)}
+                  className="px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs font-bold bg-white"
+                >
+                  <option value="sound">字音題</option>
+                  <option value="shape">字形題</option>
+                </select>
+                <select
+                  value={newCat}
+                  onChange={(e) => setNewCat(e.target.value as QuestionCategory)}
+                  className="px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs font-bold bg-white"
+                >
+                  <option value="校本自訂">校本自訂</option>
+                  <option value="破音多音字">破音多音字</option>
+                  <option value="形近字辨析">形近字辨析</option>
+                  <option value="成語易錯字">成語易錯字</option>
+                  <option value="歷屆高頻題">歷屆高頻題</option>
+                </select>
+              </div>
               <input
                 type="text"
-                value={newTarget}
-                onChange={(e) => setNewTarget(e.target.value)}
-                placeholder={newType === 'sound' ? '目標字（說）' : '注音（ㄈㄨˋ）'}
-                className="px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
+                value={newPhrase}
+                onChange={(e) => setNewPhrase(e.target.value)}
+                placeholder={newType === 'sound' ? '詞語（如：說服大家）' : '詞語（如：名（　）其實）'}
+                className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={newTarget}
+                  onChange={(e) => setNewTarget(e.target.value)}
+                  placeholder={newType === 'sound' ? '目標字（說）' : '注音（ㄈㄨˋ）'}
+                  className="px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
+                />
+                <input
+                  type="text"
+                  value={newAnswer}
+                  onChange={(e) => setNewAnswer(e.target.value)}
+                  placeholder={newType === 'sound' ? '正解（ㄕㄨㄛ）' : '正解（副）'}
+                  className="px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
+                />
+              </div>
+              <input
+                type="text"
+                value={newWrong}
+                onChange={(e) => setNewWrong(e.target.value)}
+                placeholder="3 個干擾選項（逗號分隔）"
+                className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
               />
               <input
                 type="text"
-                value={newAnswer}
-                onChange={(e) => setNewAnswer(e.target.value)}
-                placeholder={newType === 'sound' ? '正解（ㄕㄨㄛ）' : '正解（副）'}
-                className="px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
+                value={newExp}
+                onChange={(e) => setNewExp(e.target.value)}
+                placeholder="解析與審訂說明"
+                className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
               />
-            </div>
-            <input
-              type="text"
-              value={newWrong}
-              onChange={(e) => setNewWrong(e.target.value)}
-              placeholder="3 個干擾選項（逗號分隔）"
-              className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
-            />
-            <input
-              type="text"
-              value={newExp}
-              onChange={(e) => setNewExp(e.target.value)}
-              placeholder="解析與審訂說明"
-              className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] text-xs"
-            />
-            {addStatus && <div className="text-xs font-bold text-[#2d6a4f]">{addStatus}</div>}
-            <button
-              type="submit"
-              className="neo-press w-full py-2.5 rounded-xl bg-[#2d6a4f] text-white text-xs font-bold cursor-pointer"
-            >
-              ☁️ 寫入 Google 試算表校本題庫
-            </button>
-          </form>
+              {addStatus && <div className="text-xs font-bold text-[#2d6a4f]">{addStatus}</div>}
+              <button
+                type="submit"
+                className="neo-press w-full py-2.5 rounded-xl bg-[#2d6a4f] text-white text-xs font-bold cursor-pointer"
+              >
+                ☁️ 寫入 Google 試算表校本題庫
+              </button>
+            </form>
+          )}
         </div>
       </div>
     </div>

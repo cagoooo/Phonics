@@ -1,4 +1,5 @@
 import type {
+  ClassInfo,
   PracticeRecord,
   Question,
   StudentProfile,
@@ -6,6 +7,7 @@ import type {
   WeeklyEffortEntry,
   WrongWordEntry,
 } from '../types';
+import { HOME_CLASS_ID } from './classLink';
 import { toPublicNickname } from './publicNickname';
 import { loadGasUrl, loadRetryQueue, saveRetryQueue } from './storage';
 
@@ -69,7 +71,18 @@ export async function pingGas(): Promise<{
   }
 }
 
+export async function getClassInfo(classId: string): Promise<ClassInfo> {
+  return postGas<ClassInfo>('getClassInfo', { classId });
+}
+
+export async function createClass(className: string, teacherPin: string): Promise<ClassInfo> {
+  const teacherPinHash = await hashPin(teacherPin, 'smes-phonics-teacher-v1');
+  return postGas<ClassInfo>('createClass', { className, teacherPinHash });
+}
+
 export async function studentAuth(params: {
+  /** 空字串代表沒有班級連結，只能登入石門既有帳號 */
+  classId: string;
   classNo: string;
   seatNo: string;
   pin: string;
@@ -84,7 +97,8 @@ export async function studentAuth(params: {
   const pinHash = await hashPin(params.pin);
   const classNo = params.classNo.trim();
   const seatNo = params.seatNo.trim().padStart(2, '0');
-  const studentId = `${classNo}-${seatNo}`;
+  const prefix = params.classId && params.classId !== HOME_CLASS_ID ? `${params.classId}-` : '';
+  const studentId = `${prefix}${classNo}-${seatNo}`;
   const nickname = params.nickname.trim() || `${classNo}班${seatNo}號`;
 
   const data = await postGas<{
@@ -94,6 +108,7 @@ export async function studentAuth(params: {
     customQuestions: Question[];
     isNew: boolean;
   }>('studentAuth', {
+    classId: params.classId,
     studentId,
     classNo,
     seatNo,
@@ -104,6 +119,7 @@ export async function studentAuth(params: {
   return {
     profile: {
       studentId,
+      classId: params.classId || HOME_CLASS_ID,
       classNo,
       seatNo,
       nickname: data.nickname || nickname,
@@ -126,6 +142,7 @@ export async function syncStudentData(
   }
   try {
     await postGas('syncStudentData', {
+      classId: profile.classId,
       studentId: profile.studentId,
       classNo: profile.classNo,
       seatNo: profile.seatNo,
@@ -139,6 +156,7 @@ export async function syncStudentData(
     const prev = loadRetryQueue();
     prev.push({
       id: `q-${Date.now()}`,
+      studentId: profile.studentId,
       createdAt: new Date().toISOString(),
       records,
       wrongBook,
@@ -149,11 +167,14 @@ export async function syncStudentData(
 }
 
 export async function drainRetryQueue(profile: StudentProfile): Promise<number> {
-  const queue = loadRetryQueue();
+  // 共用電腦上可能有別人沒送出去的資料，只補送自己的
+  const all = loadRetryQueue();
+  const queue = all.filter((q) => !q.studentId || q.studentId === profile.studentId);
   if (queue.length === 0 || !loadGasUrl()) return 0;
   const latest = queue[queue.length - 1];
   try {
     await postGas('syncStudentData', {
+      classId: profile.classId,
       studentId: profile.studentId,
       classNo: profile.classNo,
       seatNo: profile.seatNo,
@@ -162,7 +183,7 @@ export async function drainRetryQueue(profile: StudentProfile): Promise<number> 
       records: latest.records,
       wrongBook: latest.wrongBook,
     });
-    saveRetryQueue([]);
+    saveRetryQueue(all.filter((q) => !queue.includes(q)));
     return queue.length;
   } catch {
     return 0;
@@ -178,9 +199,11 @@ export async function fetchCloudCustomQuestions(): Promise<Question[]> {
   }
 }
 
-export async function fetchWeeklyLeaderboard(): Promise<WeeklyEffortEntry[]> {
+export async function fetchWeeklyLeaderboard(classId: string): Promise<WeeklyEffortEntry[]> {
   try {
-    const data = await postGas<{ entries: WeeklyEffortEntry[] }>('getWeeklyLeaderboard', {});
+    const data = await postGas<{ entries: WeeklyEffortEntry[] }>('getWeeklyLeaderboard', {
+      classId,
+    });
     // 後端若仍是舊版會帶出班級與原始暱稱，這裡只挑出可公開的欄位
     return (data.entries || []).map((e) => ({
       nickname: toPublicNickname(e.nickname),
@@ -194,9 +217,12 @@ export async function fetchWeeklyLeaderboard(): Promise<WeeklyEffortEntry[]> {
   }
 }
 
-export async function fetchTeacherDashboard(teacherPin: string): Promise<TeacherDashboardData> {
+export async function fetchTeacherDashboard(
+  teacherPin: string,
+  classId: string,
+): Promise<TeacherDashboardData> {
   const teacherPinHash = await hashPin(teacherPin, 'smes-phonics-teacher-v1');
-  return postGas<TeacherDashboardData>('teacherDashboard', { teacherPinHash });
+  return postGas<TeacherDashboardData>('teacherDashboard', { classId, teacherPinHash });
 }
 
 export async function teacherAddCloudQuestion(

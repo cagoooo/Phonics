@@ -5,6 +5,7 @@ export interface TeacherTaskPreset {
   type: QuestionType | 'mixed';
   count: number;
   title?: string;
+  classId?: string;
 }
 
 const VALID_CATEGORIES = new Set<string>([
@@ -27,6 +28,9 @@ export function buildTaskShareUrl(baseUrl: string, task: TeacherTaskPreset): str
   url.searchParams.set('count', String(Math.max(5, Math.min(100, Math.round(task.count)))));
   if (task.title?.trim()) {
     url.searchParams.set('title', task.title.trim().slice(0, 30));
+  }
+  if (task.classId) {
+    url.searchParams.set('class', task.classId);
   }
   return url.toString();
 }

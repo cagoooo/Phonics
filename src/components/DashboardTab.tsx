@@ -5,6 +5,9 @@ import type { QuestionCategory, WeeklyEffortEntry } from '../types';
 interface DashboardTabProps {
   stats: DashboardStats;
   leaderboard: WeeklyEffortEntry[];
+  /** 目前榮譽牆屬於哪個班級；null 代表還沒加入班級 */
+  wallClassName: string | null;
+  onOpenTeacher: () => void;
   onStartQuick: (category?: QuestionCategory) => void;
   onStartMock200: () => void;
   onStartWrongReview: () => void;
@@ -15,6 +18,8 @@ interface DashboardTabProps {
 export function DashboardTab({
   stats,
   leaderboard,
+  wallClassName,
+  onOpenTeacher,
   onStartQuick,
   onStartMock200,
   onStartWrongReview,
@@ -383,11 +388,22 @@ export function DashboardTab({
             </p>
           </div>
           <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-extrabold">
-            最近 7 天雲端即時統計
+            {wallClassName ? `${wallClassName}・最近 7 天` : '最近 7 天雲端即時統計'}
           </span>
         </div>
 
-        {leaderboard.length === 0 ? (
+        {wallClassName === null ? (
+          <div className="p-6 rounded-2xl bg-[#fbf8f1] border border-dashed border-[#d6c9b2] text-center text-xs text-slate-600 space-y-2">
+            <p className="m-0">點老師給的班級連結加入後，這裡會出現你們班自己的榮譽牆，其他班級看不到 🏆</p>
+            <button
+              type="button"
+              onClick={onOpenTeacher}
+              className="font-bold text-[#1e3a5f] underline cursor-pointer"
+            >
+              我是老師，要建立班級連結
+            </button>
+          </div>
+        ) : leaderboard.length === 0 ? (
           <div className="p-6 rounded-2xl bg-[#fbf8f1] border border-dashed border-[#d6c9b2] text-center text-xs text-slate-600">
             本週榮譽榜虛位以待！點右上角「選手登入同步」完成第一回練習，搶下本週頭香努力王 🏆
           </div>

@@ -3,13 +3,20 @@
  * 使用 clasp -u school 部署，綁定 Google 試算表。
  */
 
-var GAS_VERSION = '1.2.2';
+var GAS_VERSION = '1.3.0';
 
 var SHEET_STUDENTS = '學生名冊';
 var SHEET_RECORDS = '練習紀錄';
 var SHEET_WRONGS = '錯題追蹤';
 var SHEET_CUSTOM_BANK = '校本題庫';
 var SHEET_TEST_LOGS = '測試紀錄';
+var SHEET_CLASSES = '班級清單';
+
+// 石門國小使用的保留代碼：對應沒有前綴的既有學號（501-08）
+var HOME_CLASS_ID = 'smes';
+var HOME_CLASS_NAME = '石門國小';
+var MAX_CLASSES_PER_HOUR = 300;
+var MAX_TEACHER_PIN_FAILS = 10;
 
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
@@ -66,8 +73,15 @@ function doPost(e) {
     if (action === 'getWeeklyLeaderboard') {
       return jsonOut_({
         ok: true,
-        data: { entries: buildWeeklyLeaderboard_() },
+        data: { entries: buildWeeklyLeaderboard_(resolveClass_(payload.classId)) },
       });
+    }
+    if (action === 'getClassInfo') {
+      var info = resolveClass_(payload.classId);
+      return jsonOut_({ ok: true, data: { classId: info.classId, className: info.className } });
+    }
+    if (action === 'createClass') {
+      return jsonOut_({ ok: true, data: handleCreateClass_(payload) });
     }
     if (action === 'studentAuth') {
       return jsonOut_({ ok: true, data: handleStudentAuth_(payload) });
@@ -76,11 +90,13 @@ function doPost(e) {
       return jsonOut_({ ok: true, data: handleSyncStudentData_(payload) });
     }
     if (action === 'teacherDashboard') {
-      verifyTeacherPin_(payload.teacherPinHash);
-      return jsonOut_({ ok: true, data: buildTeacherDashboard_() });
+      var cls = resolveClass_(payload.classId);
+      verifyTeacherPin_(cls, payload.teacherPinHash);
+      return jsonOut_({ ok: true, data: buildTeacherDashboard_(cls) });
     }
     if (action === 'teacherAddQuestion') {
-      verifyTeacherPin_(payload.teacherPinHash);
+      // 校本題庫是全站共用的，只有石門管理密碼可以寫入
+      verifyTeacherPin_(resolveClass_(HOME_CLASS_ID), payload.teacherPinHash);
       return jsonOut_({ ok: true, data: handleTeacherAddQuestion_(payload.question) });
     }
 
@@ -100,14 +116,116 @@ function sha256Hex_(text) {
     .join('');
 }
 
-function verifyTeacherPin_(providedHash) {
-  var props = PropertiesService.getScriptProperties();
-  var stored = props.getProperty('TEACHER_PIN_HASH');
-  if (!stored) {
-    throw new Error('TEACHER_PIN_NOT_CONFIGURED');
+function verifyTeacherPin_(cls, providedHash) {
+  var cache = CacheService.getScriptCache();
+  var failKey = 'teacherPinFail:' + cls.classId;
+  var fails = Number(cache.get(failKey)) || 0;
+  if (fails >= MAX_TEACHER_PIN_FAILS) throw new Error('TOO_MANY_ATTEMPTS');
+
+  var provided = String(providedHash || '');
+  var stored = cls.pinHash;
+  if (cls.classId === HOME_CLASS_ID) {
+    stored = PropertiesService.getScriptProperties().getProperty('TEACHER_PIN_HASH');
+    if (!stored) throw new Error('TEACHER_PIN_NOT_CONFIGURED');
+  } else {
+    provided = classPinHash_(cls.classId, provided);
   }
-  if (!providedHash || String(providedHash) !== String(stored)) {
+  if (!providedHash || provided !== String(stored)) {
+    cache.put(failKey, String(fails + 1), 600);
     throw new Error('INVALID_TEACHER_PIN');
+  }
+  cache.remove(failKey);
+}
+
+// ==================== 班級專屬連結 ====================
+
+/** 各班加上自己的 classId 再雜湊，不同班用同一組密碼也不會存成同樣的值 */
+function classPinHash_(classId, teacherPinHash) {
+  return sha256Hex_(classId + ':' + teacherPinHash);
+}
+
+/**
+ * 由班級代碼找出班級；沒有代碼視為石門國小，但 explicit = false（只能登入既有帳號）。
+ * prefix 為學號前綴，用來區隔不同班級的同班級座號。
+ */
+function resolveClass_(rawClassId) {
+  var classId = String(rawClassId || '').trim().toLowerCase();
+  if (!classId || classId === HOME_CLASS_ID) {
+    return { classId: HOME_CLASS_ID, className: HOME_CLASS_NAME, prefix: '', explicit: Boolean(classId) };
+  }
+  var found = findClassRow_(classId);
+  if (!found || String(found.values[4]).toUpperCase() === 'FALSE') throw new Error('CLASS_NOT_FOUND');
+  return {
+    classId: classId,
+    className: String(found.values[1]),
+    pinHash: String(found.values[2]),
+    prefix: classId + '-',
+    explicit: true,
+  };
+}
+
+function findClassRow_(classId) {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_CLASSES);
+  if (!sh || sh.getLastRow() < 2) return null;
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]) === classId) return { rowNum: i + 2, values: rows[i] };
+  }
+  return null;
+}
+
+/** 學號是否屬於這一班（既有的石門學號沒有前綴，班級代碼一律小寫字母開頭） */
+function isInClass_(cls, studentId) {
+  return cls.prefix ? studentId.indexOf(cls.prefix) === 0 : !/^[a-z]/.test(studentId);
+}
+
+/** 一律由後端組出學號，不採信前端送來的 studentId */
+function buildStudentId_(cls, classNo, seatNo) {
+  if (!/^\d{1,4}$/.test(classNo) || !/^\d{1,2}$/.test(seatNo)) throw new Error('INVALID_SEAT');
+  return cls.prefix + classNo + '-' + (seatNo.length < 2 ? '0' + seatNo : seatNo);
+}
+
+/** 使用者輸入的文字寫入試算表前，避免被當成公式執行 */
+function safeRow_(row) {
+  return row.map(function (v) {
+    return typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v;
+  });
+}
+
+function generateClassId_() {
+  var letters = 'abcdefghjkmnpqrstuvwxyz'; // 排除易混淆的 i l o
+  var chars = letters + '23456789';
+  var hex = Utilities.getUuid().slice(0, 8) + Utilities.getUuid().slice(0, 8);
+  var id = '';
+  for (var i = 0; i < 8; i++) {
+    var set = i === 0 ? letters : chars;
+    id += set.charAt(parseInt(hex.substr(i * 2, 2), 16) % set.length);
+  }
+  return id;
+}
+
+function handleCreateClass_(p) {
+  var className = String(p.className || '').trim().slice(0, 20);
+  var teacherPinHash = String(p.teacherPinHash || '');
+  if (!className) throw new Error('INVALID_CLASS_NAME');
+  if (!/^[0-9a-f]{64}$/.test(teacherPinHash)) throw new Error('INVALID_TEACHER_PIN');
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var cache = CacheService.getScriptCache();
+    var recent = Number(cache.get('createClassCount')) || 0;
+    if (recent >= MAX_CLASSES_PER_HOUR) throw new Error('TOO_MANY_ATTEMPTS');
+    cache.put('createClassCount', String(recent + 1), 3600);
+
+    var classId = generateClassId_();
+    while (findClassRow_(classId)) classId = generateClassId_();
+    SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_CLASSES).appendRow(safeRow_([
+      classId, className, classPinHash_(classId, teacherPinHash), new Date().toISOString(), 'TRUE',
+    ]));
+    return { classId: classId, className: className };
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -132,6 +250,9 @@ function ensureSheetsReady_() {
   ]);
   ensureSheetWithHeaders_(ss, SHEET_TEST_LOGS, [
     'timestamp', 'studentId', 'action', 'summary',
+  ]);
+  ensureSheetWithHeaders_(ss, SHEET_CLASSES, [
+    'classId', 'className', 'teacherPinHash', 'createdAt', 'enabled',
   ]);
 }
 
@@ -201,18 +322,19 @@ function handleStudentAuth_(p) {
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    var studentId = String(p.studentId || '').trim();
+    var cls = resolveClass_(p.classId);
     var classNo = String(p.classNo || '').trim();
     var seatNo = String(p.seatNo || '').trim();
-    var nickname = String(p.nickname || studentId).trim().slice(0, 16);
+    var studentId = buildStudentId_(cls, classNo, seatNo);
+    var nickname = String(p.nickname || (classNo + '-' + seatNo)).trim().slice(0, 16);
     var pinHash = String(p.pinHash || '').trim();
-    if (!studentId || !pinHash) throw new Error('MISSING_CREDENTIALS');
+    if (!pinHash) throw new Error('MISSING_CREDENTIALS');
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     if (classNo === '0') {
-      ss.getSheetByName(SHEET_TEST_LOGS).appendRow([
+      ss.getSheetByName(SHEET_TEST_LOGS).appendRow(safeRow_([
         new Date().toISOString(), studentId, 'studentAuth', nickname,
-      ]);
+      ]));
       return {
         nickname: nickname,
         records: [],
@@ -228,7 +350,9 @@ function handleStudentAuth_(p) {
     var isNew = false;
 
     if (!found) {
-      sh.appendRow([studentId, classNo, seatNo, nickname, pinHash, nowIso, nowIso]);
+      // 沒有班級連結就只能登入既有帳號，避免別校學生混進石門名冊
+      if (!cls.explicit) throw new Error('CLASS_LINK_REQUIRED');
+      sh.appendRow(safeRow_([studentId, classNo, seatNo, nickname, pinHash, nowIso, nowIso]));
       isNew = true;
     } else {
       if (String(found.values[4]) !== pinHash) {
@@ -301,8 +425,8 @@ function handleSyncStudentData_(p) {
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    var studentId = String(p.studentId || '').trim();
     var classNo = String(p.classNo || '').trim();
+    var studentId = buildStudentId_(resolveClass_(p.classId), classNo, String(p.seatNo || '').trim());
     var pinHash = String(p.pinHash || '').trim();
     var records = Array.isArray(p.records) ? p.records : [];
     var wrongBook = Array.isArray(p.wrongBook) ? p.wrongBook : [];
@@ -337,7 +461,7 @@ function handleSyncStudentData_(p) {
       var rec = records[j];
       if (!rec.recordId || existingIds[String(rec.recordId)]) continue;
       existingIds[String(rec.recordId)] = true;
-      toAppend.push([
+      toAppend.push(safeRow_([
         String(rec.recordId),
         String(rec.timestamp || new Date().toISOString()),
         studentId,
@@ -350,7 +474,7 @@ function handleSyncStudentData_(p) {
         Number(rec.durationSec) || 0,
         Number(rec.speedQpm) || 0,
         JSON.stringify(rec.wrongIds || []),
-      ]);
+      ]));
     }
     if (toAppend.length > 0) {
       recSheet.getRange(recSheet.getLastRow() + 1, 1, toAppend.length, 12).setValues(toAppend);
@@ -370,7 +494,7 @@ function handleSyncStudentData_(p) {
     var newWrongs = [];
     for (var m = 0; m < wrongBook.length; m++) {
       var w = wrongBook[m];
-      var rowArr = [
+      var rowArr = safeRow_([
         studentId,
         String(w.questionId),
         Number(w.wrongCount) || 1,
@@ -378,7 +502,7 @@ function handleSyncStudentData_(p) {
         String(w.nextReviewAt || ''),
         String(w.lastWrongAt || ''),
         String(w.status === 'mastered' ? 'mastered' : 'active'),
-      ];
+      ]);
       if (wIndex[String(w.questionId)]) {
         wSheet.getRange(wIndex[String(w.questionId)], 1, 1, 7).setValues([rowArr]);
       } else {
@@ -395,7 +519,7 @@ function handleSyncStudentData_(p) {
   }
 }
 
-function buildTeacherDashboard_() {
+function buildTeacherDashboard_(cls) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var stuSheet = ss.getSheetByName(SHEET_STUDENTS);
   var recSheet = ss.getSheetByName(SHEET_RECORDS);
@@ -407,6 +531,7 @@ function buildTeacherDashboard_() {
     for (var i = 0; i < sRows.length; i++) {
       var s = sRows[i];
       var sid = String(s[0]);
+      if (!isInClass_(cls, sid)) continue;
       stuMap[sid] = {
         studentId: sid,
         classNo: String(s[1]),
@@ -464,7 +589,8 @@ function buildTeacherDashboard_() {
       var qid = String(w[1]);
       var wc = Number(w[2]) || 1;
       var status = String(w[6]);
-      if (stuMap[sid3] && status !== 'mastered') {
+      if (!stuMap[sid3]) continue;
+      if (status !== 'mastered') {
         stuMap[sid3].activeWrongIds.push(qid);
       }
       if (!wrongAgg[qid]) {
@@ -510,6 +636,8 @@ function buildTeacherDashboard_() {
     .slice(0, 20);
 
   return {
+    classId: cls.classId,
+    className: cls.className,
     students: students,
     topWrongWords: topWrongWords,
     customQuestionCount: getEnabledCustomQuestions_().length,
@@ -541,7 +669,7 @@ function publicNickname_(raw) {
 /**
  * 本週努力榜（免登入即可讀取，只能回傳去識別資料，不可加入班級、座號或學號）
  */
-function buildWeeklyLeaderboard_() {
+function buildWeeklyLeaderboard_(cls) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var stuSheet = ss.getSheetByName(SHEET_STUDENTS);
   var recSheet = ss.getSheetByName(SHEET_RECORDS);
@@ -554,7 +682,7 @@ function buildWeeklyLeaderboard_() {
   for (var i = 0; i < sRows.length; i++) {
     var sid = String(sRows[i][0]);
     var classNo = String(sRows[i][1]);
-    if (classNo === '0') continue;
+    if (classNo === '0' || !isInClass_(cls, sid)) continue;
     map[sid] = {
       nickname: publicNickname_(sRows[i][3]),
       weeklyQuestions: 0,
@@ -648,6 +776,7 @@ function onOpen() {
     .createMenu('🏫 字音字形後台')
     .addItem('🔧 初始化工作表與格式', 'setup')
     .addItem('🔑 變更教師戰情室密碼', 'promptChangeTeacherPin')
+    .addItem('🔑 重設某班教師密碼', 'promptResetClassPin')
     .addToUi();
 }
 
@@ -666,4 +795,28 @@ function promptChangeTeacherPin() {
     );
     ui.alert('✅ 教師戰情室密碼已更新！');
   }
+}
+
+/** 老師忘記自己班的密碼時，由試算表擁有者代為重設 */
+function promptResetClassPin() {
+  var ui = SpreadsheetApp.getUi();
+  var idResp = ui.prompt('重設某班教師密碼', '請輸入 8 碼班級代碼（班級連結最後面那一段）：', ui.ButtonSet.OK_CANCEL);
+  if (idResp.getSelectedButton() !== ui.Button.OK) return;
+  var classId = idResp.getResponseText().trim().toLowerCase();
+  var found = findClassRow_(classId);
+  if (!found) {
+    ui.alert('找不到這個班級代碼，請到「班級清單」分頁確認');
+    return;
+  }
+  var pinResp = ui.prompt('重設「' + found.values[1] + '」的密碼', '請輸入新密碼（至少 6 碼）：', ui.ButtonSet.OK_CANCEL);
+  if (pinResp.getSelectedButton() !== ui.Button.OK) return;
+  var raw = pinResp.getResponseText().trim();
+  if (raw.length < 6) {
+    ui.alert('密碼長度至少需要 6 個字元');
+    return;
+  }
+  SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_CLASSES).getRange(found.rowNum, 3)
+    .setValue(classPinHash_(classId, sha256Hex_('smes-phonics-teacher-v1:' + raw)));
+  CacheService.getScriptCache().remove('teacherPinFail:' + classId);
+  ui.alert('✅ 已重設，請把新密碼告訴老師');
 }

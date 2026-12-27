@@ -56,8 +56,15 @@ export interface PracticeRecord {
   wrongIds: string[];
 }
 
+export interface ClassInfo {
+  classId: string;
+  className: string;
+}
+
 export interface StudentProfile {
   studentId: string;
+  /** 改版前就登入的石門學生沒有這個欄位 */
+  classId?: string;
   classNo: string;
   seatNo: string;
   nickname: string;
@@ -80,6 +87,7 @@ export interface TeacherStudentSummary {
 }
 
 export interface TeacherDashboardData {
+  className?: string;
   students: TeacherStudentSummary[];
   topWrongWords: Array<{
     questionId: string;
