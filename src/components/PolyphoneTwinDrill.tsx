@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, XCircle, Sparkles } from 'lucide-react';
+import { ReportQuestion } from './ReportQuestion';
 import { POLYPHONE_PAIRS, type PolyphonePair } from '../data/polyphonePairs';
 import { shuffleArray } from '../data/questions';
 import { playCorrectFx, playWrongFx } from '../lib/soundFx';
@@ -229,6 +230,12 @@ export function PolyphoneTwinDrill({ onExit, onFinish }: PolyphoneTwinDrillProps
               <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-1" />
               <span>秒懂對比口訣：{pair.memoryTip}</span>
             </div>
+            <ReportQuestion
+              key={pair.id}
+              questionId={pair.id}
+              phrase={`${pair.a.phrase}／${pair.b.phrase}`}
+              answer={`${pair.a.answer}／${pair.b.answer}`}
+            />
             <div className="pt-2 flex justify-end">
               <button
                 type="button"

@@ -4,6 +4,7 @@ import type { Question, WrongWordEntry } from '../types';
 import { getMoeEvidenceText, getMoeStrokeUrl, getQuestionDictUrl } from '../data/questions';
 import { generateMnemonicTip } from '../lib/geminiClient';
 import { loadAiTipsCache, saveAiTip } from '../lib/storage';
+import { ReportQuestion } from './ReportQuestion';
 import { HandwritingPad } from './HandwritingPad';
 
 interface WrongBookTabProps {
@@ -210,6 +211,7 @@ export function WrongBookTab({
                     {aiTips[q.id]}
                   </div>
                 )}
+                <ReportQuestion questionId={q.id} phrase={q.phrase} answer={q.answer} />
 
                 {q.type === 'shape' && practicePadId === q.id && (
                   <div className="flex justify-center pt-2">
