@@ -187,6 +187,9 @@ export function StudentAuthModal({
                 className="w-full px-3 py-2 rounded-xl border border-[#d6c9b2] bg-white text-sm focus:outline-none focus:border-[#1e3a5f]"
                 placeholder="請勿填完整真實姓名，例：王O明"
               />
+              <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                榮譽牆不會公開班級與座號；沒填暱稱會顯示「神秘選手」
+              </p>
             </div>
 
             <div>
