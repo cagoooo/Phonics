@@ -7,7 +7,7 @@ const ACK_KEY = 'phonics_sw_ack_ver';
 const DISMISS_KEY = 'phonics_sw_dismiss_ver';
 const LAST_SEEN_KEY = 'phonics_last_seen_build';
 const PAGE_BUILD_VERSION = typeof __BUILD_VERSION__ !== 'undefined' ? __BUILD_VERSION__ : '1.0.0-localdev';
-const WHATS_NEW = '新增頁內「國中組」切換：內建國中字音 200 題＋魔鬼字形 200 題＋20 組國中破音雙胞胎，全數對齊教育部辭典，紙本模擬卷與派任務連結同步支援';
+const WHATS_NEW = '優化首頁英雄區 12 欄對稱 RWD 佈局與 2×2 實戰行動卡、改善平板與手機閱讀比例與 KPI 卡片層次';
 
 function getWorkerVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {

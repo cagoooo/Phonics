@@ -54,9 +54,9 @@ export function LevelSwitcher({
   return (
     <section
       aria-label="訓練組別切換"
-      className="no-print mb-5 rounded-2xl border border-[#e2d7c2] bg-white/95 shadow-xs px-4 py-3 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+      className="no-print mb-5 rounded-2xl border border-[#e2d7c2] bg-white/95 shadow-xs px-4 py-3 sm:px-5 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5"
     >
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
         <span className="text-xs font-extrabold text-[#1e3a5f] tracking-wide whitespace-nowrap">
           📚 訓練組別
         </span>
@@ -84,14 +84,14 @@ export function LevelSwitcher({
                 <span>{opt.icon}</span>
                 <span>{opt.label}</span>
                 <span
-                  className={`text-[11px] font-extrabold px-1.5 py-0.2 rounded-full ${
+                  className={`text-[11px] font-extrabold px-1.5 py-0.5 rounded-full leading-none tabular-nums ${
                     active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'
                   }`}
                 >
                   {countOf(opt.value)}
                 </span>
                 {opt.value === 'junior' && !active && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-[#c84b31] text-white text-[10px] font-extrabold">
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#c84b31] text-white text-[10px] font-extrabold leading-none">
                     NEW
                   </span>
                 )}
@@ -101,7 +101,7 @@ export function LevelSwitcher({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between xl:justify-end gap-2.5 text-xs text-slate-600 pt-1 xl:pt-0 border-t xl:border-t-0 border-[#f0e9da]">
         <span className="leading-snug">{activeMeta.description}</span>
         {value !== 'elementary' && (
           <button
