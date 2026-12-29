@@ -3,6 +3,7 @@ import { Download, Upload, Plus, Search, RefreshCw, KeyRound, Trash2 } from 'luc
 import type { Question, QuestionCategory, QuestionType } from '../types';
 import { exportQuestionsToCsv, parseQuestionsFromCsv } from '../lib/csv';
 import { loadGeminiKey, saveGeminiKey } from '../lib/storage';
+import { QuestionSourceNote } from './QuestionSourceNote';
 
 interface BankManagerTabProps {
   builtinQuestions: Question[];
@@ -151,6 +152,8 @@ export function BankManagerTab({
 
   return (
     <div className="space-y-6">
+      <QuestionSourceNote builtinCount={builtinQuestions.length} />
+
       {/* 題庫總覽與匯入匯出工具列 */}
       <div className="paper-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -158,7 +161,7 @@ export function BankManagerTab({
             🗂️ 題庫管理與擴充（目前共 {allQuestions.length} 題）
           </h2>
           <p className="text-xs text-slate-600 mt-1">
-            內建 <strong>{builtinQuestions.length} 題</strong>教育部審訂精選題（國小組 {elementaryBuiltinCount} 題＋國中組 {juniorBuiltinCount} 題）＋ 校本／自訂 <strong>{customQuestions.length} 題</strong>，支援 CSV 與 Google 試算表無限擴充
+            內建 <strong>{builtinQuestions.length} 題</strong>自編練習題（國小組 {elementaryBuiltinCount} 題＋國中組 {juniorBuiltinCount} 題）＋ 校本／自訂 <strong>{customQuestions.length} 題</strong>，支援 CSV 與 Google 試算表無限擴充
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

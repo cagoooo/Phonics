@@ -7,7 +7,7 @@ const ACK_KEY = 'phonics_sw_ack_ver';
 const DISMISS_KEY = 'phonics_sw_dismiss_ver';
 const LAST_SEEN_KEY = 'phonics_last_seen_build';
 const PAGE_BUILD_VERSION = typeof __BUILD_VERSION__ !== 'undefined' ? __BUILD_VERSION__ : '1.0.0-localdev';
-const WHATS_NEW = '優化首頁英雄區 12 欄對稱 RWD 佈局與 2×2 實戰行動卡、改善平板與手機閱讀比例與 KPI 卡片層次';
+const WHATS_NEW = '題庫管理新增「題目怎麼來的？」，把自編練習題的來源說清楚，題目內容不變';
 
 function getWorkerVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {

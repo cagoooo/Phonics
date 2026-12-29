@@ -231,7 +231,7 @@ export function PrintCenterTab({
                 onTriggerPrint({
                   kind: 'answer200',
                   title: levelMeta.paperAnswerTitle,
-                  subtitle: '與同組學生手寫卷題號完全對應，依教育部《一字多音審訂表》與標準字體校對',
+                  subtitle: '與同組學生手寫卷題號完全對應，讀音用字對照教育部國語辭典與標準字體',
                   questions: seedQuestions,
                   showAnswers: true,
                   studentLabel,

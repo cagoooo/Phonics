@@ -16,7 +16,7 @@ export const LEVEL_OPTIONS: Array<{
     icon: '🏫',
     paperTitle: '國小高年級國語字音字形正式模擬卷（200 題）',
     paperAnswerTitle: '國小高年級國語字音字形模擬卷【教師紅字解答】',
-    description: '高年級全國語文競賽審訂題庫（字音＋字形完整覆蓋）',
+    description: '高年級自編練習題（字音＋字形），適合打底練習',
   },
   {
     value: 'junior',
@@ -25,7 +25,7 @@ export const LEVEL_OPTIONS: Array<{
     icon: '🎓',
     paperTitle: '國中組國語字音字形正式模擬卷（200 題）',
     paperAnswerTitle: '國中組國語字音字形模擬卷【教師紅字解答】',
-    description: '國中語文競賽進階題庫：古文異讀・進階成語・魔鬼字形專攻',
+    description: '國中進階自編練習題：古文異讀・進階成語・魔鬼字形專攻',
   },
   {
     value: 'all',

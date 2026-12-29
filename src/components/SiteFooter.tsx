@@ -37,7 +37,7 @@ export function SiteFooter({ onNavigate, totalQuestions }: SiteFooterProps) {
                 國語字音字形訓練平台（國小・國中語文競賽）
               </strong>
               <span className="block text-sm text-slate-700 mt-1 leading-relaxed">
-                專為國小高年級與國中語文競賽選手及指導老師打造的全方位培訓道場，現已收錄 {totalQuestions} 題審訂精選題庫
+                專為國小高年級與國中語文競賽選手及指導老師打造的全方位培訓道場，現已收錄 {totalQuestions.toLocaleString('zh-TW')} 題自編練習題（對照教育部辭典）
               </span>
             </div>
           </div>
@@ -49,8 +49,15 @@ export function SiteFooter({ onNavigate, totalQuestions }: SiteFooterProps) {
                 📖
               </span>
               <div className="text-sm">
-                <strong className="block text-[#1e3a5f]">教育部審訂標準</strong>
-                <span className="text-slate-600 text-xs">對齊《一字多音審訂表》與標準字體筆順</span>
+                <strong className="block text-[#1e3a5f]">讀音用字對照教育部辭典</strong>
+                <span className="text-slate-600 text-xs">自編練習題，不是歷屆試題，也不是教育部審定的題庫</span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('bank')}
+                  className="block mt-1 p-0 bg-transparent border-0 text-xs font-bold text-[#c84b31] underline underline-offset-2 cursor-pointer"
+                >
+                  題目怎麼來的？
+                </button>
               </div>
             </li>
             <li className="flex items-start gap-2.5">

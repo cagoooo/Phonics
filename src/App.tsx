@@ -432,7 +432,7 @@ export default function App() {
                       國語字音字形訓練平台（國小・國中語文競賽）
                     </h1>
                     <p className="text-xs sm:text-sm lg:text-base text-slate-200 mt-0.5">
-                      國小・國中語文競賽培訓道場｜審訂題庫・艾賓浩斯錯字本・正式 200 題模擬卷
+                      國小・國中語文競賽培訓道場｜自編練習題（對照教育部辭典）・艾賓浩斯錯字本・正式 200 題模擬卷
                     </p>
                   </div>
                 </div>
