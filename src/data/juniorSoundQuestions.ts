@@ -227,6 +227,6 @@ export const JUNIOR_SOUND_QUESTIONS: Question[] = RAW_JUNIOR_SOUND.map((row, idx
     answer,
     choices: [answer, ...distractors],
     explanation,
-    source: '教育部一字多音審訂表（國中組）',
+    source: '國中組自編練習題（讀音對照教育部國語辭典）',
   };
 });

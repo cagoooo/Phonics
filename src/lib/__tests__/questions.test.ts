@@ -29,6 +29,14 @@ describe('question bank integrity', () => {
     }
   });
 
+  it('來源欄寫明是自編練習題，不會被誤認成歷屆試題或官方題庫', () => {
+    for (const q of BUILTIN_QUESTIONS) {
+      const level = q.level === 'junior' ? '國中組' : '國小組';
+      const basis = q.type === 'sound' ? '讀音' : '用字';
+      expect(q.source, q.id).toBe(`${level}自編練習題（${basis}對照教育部國語辭典）`);
+    }
+  });
+
   it('has unique IDs across all built-in questions', () => {
     const ids = BUILTIN_QUESTIONS.map((q) => q.id);
     expect(new Set(ids).size).toBe(ids.length);

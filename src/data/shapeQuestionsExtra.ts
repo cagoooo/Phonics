@@ -125,6 +125,6 @@ export const EXTRA_SHAPE_QUESTIONS: Question[] = EXTRA_RAW_SHAPE.map((row, idx) 
     choices,
     explanation,
     strokeTip,
-    source: '教育部常用國字標準字體／國語辭典簡編本',
+    source: '國小組自編練習題（用字對照教育部國語辭典）',
   };
 });

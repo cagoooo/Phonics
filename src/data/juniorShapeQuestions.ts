@@ -228,6 +228,6 @@ export const JUNIOR_SHAPE_QUESTIONS: Question[] = RAW_JUNIOR_SHAPE.map((row, idx
     choices: [answer, ...distractors],
     explanation,
     strokeTip,
-    source: '常用國字標準字體（國中組）',
+    source: '國中組自編練習題（用字對照教育部國語辭典）',
   };
 });

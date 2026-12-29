@@ -125,6 +125,6 @@ export const EXTRA_SOUND_QUESTIONS: Question[] = EXTRA_RAW_SOUND.map((row, idx) 
     answer,
     choices,
     explanation,
-    source: '教育部國語辭典簡編本／重編國語辭典修訂本',
+    source: '國小組自編練習題（讀音對照教育部國語辭典）',
   };
 });
