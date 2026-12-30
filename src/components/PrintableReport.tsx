@@ -25,6 +25,45 @@ function renderPromptForPrint(q: Question) {
   );
 }
 
+interface VerticalSectionProps {
+  title: string;
+  questions: Question[];
+  showAnswers: boolean;
+  newPage?: boolean;
+}
+
+/** 直書卷的一個大題：一列十題、由右往左排，每格固定高度，才不會超出紙張被切掉 */
+function VerticalSection({ title, questions, showAnswers, newPage = false }: VerticalSectionProps) {
+  if (questions.length === 0) return null;
+  return (
+    <div className={newPage ? 'print-page-break' : ''}>
+      <div className="print-section-title">{title}</div>
+      <div className="print-vertical-grid">
+        {questions.map((q, i) => (
+          <div key={q.id} className="print-vertical-item">
+            <span className="print-vertical-no">{i + 1}</span>
+            <span className="print-vertical-text">{renderVerticalPrompt(q)}</span>
+            <span className={`print-vertical-box ${showAnswers ? 'print-answer-red' : ''}`}>
+              {showAnswers ? q.answer : ''}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 直書題目：國字直排，括號裡的注音維持橫排，調號才看得清楚 */
+function renderVerticalPrompt(q: Question) {
+  if (q.type !== 'shape') return renderPromptForPrint(q);
+  const [before, after = ''] = q.phrase.split(/（\s*）/);
+  return (
+    <span>
+      {before}（<span className="print-vertical-reading">{q.targetChar}</span>）{after}
+    </span>
+  );
+}
+
 export function PrintableReport({ job }: PrintableReportProps) {
   if (!job) {
     return <div id="printable-report" aria-hidden="true" />;
@@ -90,45 +129,17 @@ export function PrintableReport({ job }: PrintableReportProps) {
         </div>
       ) : job.layout === 'vertical' ? (
         <>
-          {sounds.length > 0 && (
-            <div>
-              <div className="print-section-title">
-                壹、字音測驗【直書賽卷版】（共 {sounds.length} 題，由上而下、由右而左作答）
-              </div>
-              <div className="print-vertical-wrap">
-                {sounds.map((q, i) => (
-                  <div key={q.id} className="print-vertical-item">
-                    <span>
-                      {i + 1}、{renderPromptForPrint(q)}
-                    </span>
-                    <span className={`print-vertical-box ${job.showAnswers ? 'print-answer-red' : ''}`}>
-                      {job.showAnswers ? q.answer : ''}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {shapes.length > 0 && (
-            <div className="print-page-break">
-              <div className="print-section-title">
-                貳、字形測驗【直書賽卷版】（共 {shapes.length} 題，由上而下、由右而左作答）
-              </div>
-              <div className="print-vertical-wrap">
-                {shapes.map((q, i) => (
-                  <div key={q.id} className="print-vertical-item">
-                    <span>
-                      {i + 1}、{renderPromptForPrint(q)}
-                    </span>
-                    <span className={`print-vertical-box ${job.showAnswers ? 'print-answer-red' : ''}`}>
-                      {job.showAnswers ? q.answer : ''}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <VerticalSection
+            title={`壹、字音測驗【直書賽卷版】（共 ${sounds.length} 題，由上而下、由右而左作答）`}
+            questions={sounds}
+            showAnswers={job.showAnswers}
+          />
+          <VerticalSection
+            title={`貳、字形測驗【直書賽卷版】（共 ${shapes.length} 題，由上而下、由右而左作答）`}
+            questions={shapes}
+            showAnswers={job.showAnswers}
+            newPage={sounds.length >= 30}
+          />
         </>
       ) : (
         <>
