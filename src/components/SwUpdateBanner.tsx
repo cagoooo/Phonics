@@ -7,7 +7,7 @@ const ACK_KEY = 'phonics_sw_ack_ver';
 const DISMISS_KEY = 'phonics_sw_dismiss_ver';
 const LAST_SEEN_KEY = 'phonics_last_seen_build';
 const PAGE_BUILD_VERSION = typeof __BUILD_VERSION__ !== 'undefined' ? __BUILD_VERSION__ : '1.0.0-localdev';
-const WHATS_NEW = '題庫管理新增「題目怎麼來的？」，把自編練習題的來源說清楚，題目內容不變';
+const WHATS_NEW = '台語版上線了！頁尾和資源頁都有入口，也修好「筆順」按鈕，現在會直接開到那個字';
 
 function getWorkerVersion(worker: ServiceWorker): Promise<string | null> {
   return new Promise((resolve) => {

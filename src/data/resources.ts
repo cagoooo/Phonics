@@ -148,6 +148,15 @@ export const PRACTICE_SITES: ExternalResource[] = [
     tags: ['國中組', '歷屆試題', '紙本衝刺'],
     badge: '國中必查',
   },
+  {
+    id: 'taigi-sister',
+    title: '姊妹站：臺灣台語字音字形訓練平台',
+    org: '桃園市龍潭區石門國民小學 阿凱老師',
+    url: 'https://cagoooo.github.io/TaigiPhonics/',
+    description: '準備台語組的同學可以用，800 題練習附真人發音，還有臺羅拼組鍵盤和 15 分鐘模擬卷',
+    tags: ['台語版', '姊妹站', '真人發音'],
+    badge: '新上線',
+  },
 ];
 
 export const DEDUCTION_TRAPS: DeductionTrap[] = [

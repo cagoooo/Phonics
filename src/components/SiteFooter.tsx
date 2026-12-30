@@ -119,6 +119,14 @@ export function SiteFooter({ onNavigate, totalQuestions }: SiteFooterProps) {
               >
                 🏫 教師戰情室
               </button>
+              <a
+                href="https://cagoooo.github.io/TaigiPhonics/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-full bg-[#fdf0ec] hover:bg-[#fae2db] border border-[#f2b8a8] text-sm font-semibold text-[#c84b31] no-underline transition"
+              >
+                🔗 台語字音字形版
+              </a>
             </div>
           </nav>
         </div>

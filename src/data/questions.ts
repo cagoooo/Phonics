@@ -106,5 +106,5 @@ export function getMoeDictUrl(keyword: string): string {
 }
 
 export function getMoeStrokeUrl(char: string): string {
-  return `https://stroke-order.learningweb.moe.edu.tw/dictView.jsp?ID=${encodeURIComponent(char)}`;
+  return `https://stroke-order.learningweb.moe.edu.tw/dictView.jsp?ID=${char.codePointAt(0) ?? ''}`;
 }
